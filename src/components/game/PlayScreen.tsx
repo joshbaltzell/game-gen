@@ -23,6 +23,10 @@ type Screen =
   | { name: "down"; chapter: number; resume: ResumePoint }
   | { name: "ending"; score: number };
 
+/** The first hit always gets the first line, however little health the boss has. */
+const quipIndex = (hp: number, maxHp: number, lines: number) =>
+  Math.floor(((maxHp - hp - 1) / Math.max(1, maxHp - 1)) * lines);
+
 interface PlayScreenProps {
   session: GameSession;
   gameId: string;
@@ -33,11 +37,13 @@ interface PlayScreenProps {
 export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
   const [screen, setScreen] = useState<Screen>({ name: "loading" });
   const [hud, setHud] = useState<HudState | null>(null);
-  const [bossHits, setBossHits] = useState<number | null>(null);
+  const [bossHealth, setBossHealth] = useState<{ hp: number; maxHp: number } | null>(null);
   const [bossTalking, setBossTalking] = useState(false);
   const [quip, setQuip] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  /** How the current chapter began, so restarting it keeps the points from earlier ones. */
+  const [chapterStart, setChapterStart] = useState<LevelStart | null>(null);
   const [muted, setMuted] = useState(readMuted);
   const [progress, setProgress] = useState<Progress>(() => readProgress(gameId));
 
@@ -65,10 +71,11 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
   const startLevel = useCallback((start: LevelStart) => {
     setBossTalking(false);
     setNotice(null);
-    setBossHits(null);
+    setBossHealth(null);
     setQuip(null);
     setPaused(false);
     setScreen({ name: "playing", chapter: start.chapter });
+    if (!start.resume) setChapterStart(start);
     EventBus.emit("start-level", start);
   }, []);
 
@@ -84,7 +91,7 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
         setBossTalking(true);
       }),
       EventBus.on("boss-fight", () => setBossTalking(false)),
-      EventBus.on("boss-hit", (hitsLeft) => setBossHits(hitsLeft)),
+      EventBus.on("boss-hit", setBossHealth),
       EventBus.on("checkpoint-reached", () => setNotice("Checkpoint")),
       EventBus.on("power-ready", ({ id, name }) => setNotice(`${name}! ${powerHelp(id)}`)),
       EventBus.on("player-down", (resume) =>
@@ -104,16 +111,16 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Every third hit gets a shout, so they stay funny.
+  // The lines are written for the start, middle, and end of the fight, so each one comes up once, in order.
+  const quips = story?.design?.chapters[chapter]?.bossQuips ?? [];
+  const nextQuip = bossHealth?.hp ? (quips[quipIndex(bossHealth.hp, bossHealth.maxHp, quips.length)] ?? null) : null;
   useEffect(() => {
-    if (bossHits === null || bossHits % 3 !== 1) return;
-    const quips = story?.design?.chapters[chapter]?.bossQuips ?? [];
-    if (quips.length === 0) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setQuip(quips[Math.floor(bossHits / 3) % quips.length]);
+    setQuip(nextQuip);
+    if (!nextQuip) return;
     const timer = setTimeout(() => setQuip(null), 2400);
     return () => clearTimeout(timer);
-  }, [bossHits, chapter, story]);
+  }, [nextQuip]);
 
   const changePaused = useCallback((next: boolean) => {
     setPaused(next);
@@ -146,7 +153,8 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
     }
   };
 
-  const freshStart = (index: number): LevelStart => ({ chapter: index, score: 0, weapon: null, resume: null });
+  const startOf = (index: number): LevelStart =>
+    chapterStart?.chapter === index ? chapterStart : { chapter: index, score: 0, weapon: null, resume: null };
 
   return (
     <main className="play on-dark">
@@ -162,7 +170,7 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
             bossName={story?.chapters[chapter]?.bossName ?? "Boss"}
             taunt={bossTalking ? (story?.chapters[chapter]?.bossTaunt ?? "") : null}
             notice={notice}
-            sign={hud.sign === null ? null : (story?.design?.chapters[chapter]?.signs[hud.sign] ?? null)}
+            sign={hud.sign === null ? null : (story?.design?.chapters[chapter]?.signs[hud.sign] || "The paint has worn off.")}
             quip={quip}
             onPause={() => changePaused(true)}
           />
@@ -185,7 +193,9 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
             onStart={() =>
               startLevel({ chapter: screen.chapter, score: screen.score, weapon: screen.weapon, resume: null })
             }
-            onJumpTo={(index) => setScreen({ name: "chapter", chapter: index, score: 0, weapon: null })}
+            onJumpTo={(index) => {
+              if (index !== screen.chapter) setScreen({ name: "chapter", chapter: index, score: 0, weapon: null });
+            }}
           />
         )}
         {screen.name === "clear" && (
@@ -193,7 +203,7 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
             result={screen.result}
             coinName={session.entries.collectible}
             hero={pictures.cheer}
-            onReplay={() => startLevel(freshStart(screen.result.chapter))}
+            onReplay={() => startLevel(startOf(screen.result.chapter))}
             onNext={() => {
               const { chapter: done, score, weapon } = screen.result;
               setScreen(
@@ -231,7 +241,7 @@ export function PlayScreen({ session, gameId, startAt }: PlayScreenProps) {
               <button type="button" className="button button-plain" onClick={toggleMuted}>
                 {muted ? "Turn sound on" : "Turn sound off"}
               </button>
-              <button type="button" className="button button-plain" onClick={() => startLevel(freshStart(chapter))}>
+              <button type="button" className="button button-plain" onClick={() => startLevel(startOf(chapter))}>
                 Restart chapter
               </button>
             </div>

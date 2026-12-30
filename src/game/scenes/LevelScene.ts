@@ -60,6 +60,7 @@ interface Hostile extends Shot {
   half: { x: number; y: number };
 }
 interface Crystal {
+  index: number;
   x: number;
   y: number;
   views: Phaser.GameObjects.Image[];
@@ -93,6 +94,7 @@ export class LevelScene extends Phaser.Scene {
   private powers!: Powers;
   private gamePowers: GamePower[] = [];
   private crystals: Crystal[] = [];
+  private opened = new Set<number>();
   private snacks = 0;
   private frameMs = 16;
 
@@ -167,6 +169,7 @@ export class LevelScene extends Phaser.Scene {
     const from = start.resume;
     this.score = from?.score ?? start.score;
     this.collected = new Set(from?.collected);
+    this.opened = new Set(from?.opened);
     this.heartsLost = from?.heartsLost ?? 0;
     this.elapsedMs = from?.elapsedMs ?? 0;
   }
@@ -238,7 +241,9 @@ export class LevelScene extends Phaser.Scene {
     const { dev } = this.session;
     this.gamePowers = dev?.all ? POWER_IDS.map(plainPower) : dev?.power ? [plainPower(dev.power)] : powersFor(this.session);
     this.powers = new Powers(this.powerHost(), this.gamePowers, dev?.all ? 0 : this.start.chapter);
-    for (const c of this.level.crystals) this.addCrystal(c.x, c.y);
+    this.level.crystals.forEach((c, index) => {
+      if (!this.opened.has(index)) this.addCrystal(index, c.x, c.y);
+    });
     this.announcePower();
     if (dev?.all) {
       const step = (by: number) => () => this.givePower(this.powers.slot + by + this.gamePowers.length);
@@ -349,9 +354,9 @@ export class LevelScene extends Phaser.Scene {
 
   // ─── Power crystals ────────────────────────────────────────────────────
 
-  private addCrystal(x: number, y: number): void {
+  private addCrystal(index: number, x: number, y: number): void {
     const shell = this.add.image(x, y, "crystal").setDepth(9);
-    const crystal: Crystal = { x, y, views: [shell] };
+    const crystal: Crystal = { index, x, y, views: [shell] };
     this.crystals.push(crystal);
     this.dressCrystal(crystal);
   }
@@ -374,6 +379,7 @@ export class LevelScene extends Phaser.Scene {
         (powers.using && Math.hypot(usedAt.x - c.x, usedAt.y - c.y) < CRYSTAL_REACH);
       if (!near || !(powers.using || powers.always)) return true;
       c.views.forEach((view) => view.destroy());
+      this.opened.add(c.index);
       this.score += 1000;
       this.fx.burst(c.x, c.y, [0xffe066, 0x8fe3ff, 0xff9ecd, 0xffffff], 26, 340);
       this.fx.popup(c.x, c.y - 50, `${powers.power.name} opened it!`, "#ffe066");
@@ -507,14 +513,22 @@ export class LevelScene extends Phaser.Scene {
 
   private buildBlocks(): void {
     this.blockBodies = this.physics.add.staticGroup();
-    for (const data of this.level.blocks) {
+    const usedBefore = new Set(this.start.resume?.usedBlocks);
+    this.level.blocks.forEach((data, index) => {
+      const used = usedBefore.has(index);
       const x = data.x + 32;
       const y = data.y + 32;
       const solid = this.add.zone(x, y, 64, 64);
       this.blockBodies.add(solid);
-      const view = this.add.image(x, y, data.kind === "prize" ? "block-prize" : "block-brick").setDepth(7);
-      this.blocks.push({ solid, view, data, used: false });
-    }
+      const look = data.kind === "brick" ? "block-brick" : used ? "block-used" : "block-prize";
+      const view = this.add.image(x, y, look).setDepth(7);
+      this.blocks.push({ solid, view, data, used });
+      // A used brick is a broken one. It stays in the list so the others keep their places.
+      if (used && data.kind === "brick") {
+        solid.destroy();
+        view.destroy();
+      }
+    });
   }
 
   /** Hits a block from below, or from anywhere if a power is `forced` on it. */
@@ -789,6 +803,7 @@ export class LevelScene extends Phaser.Scene {
     this.updateShooting(delta);
     this.updateEnemies(delta);
     if (this.boss) this.boss.body.moves = !this.powers.timeStopped;
+    if (this.phase === "boss") this.boss?.recover(delta);
     if (this.phase === "boss" && !this.powers.timeStopped) this.boss?.update(delta);
     this.updateHostiles(delta);
     if (this.boss && this.phase === "boss") this.checkBossContact(this.boss);
@@ -1249,7 +1264,7 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
     this.score += 300;
-    EventBus.emit("boss-hit", boss.hp);
+    EventBus.emit("boss-hit", { hp: boss.hp, maxHp: boss.maxHp });
     this.audio?.play("sfx-enemy-hit", 0.8);
     this.fx.burst(x, y, [0xff4d6d, 0xffe066, 0xffffff], 14);
     this.fx.freeze(70);
@@ -1368,7 +1383,13 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private checkFall(): void {
-    if (this.player.body.top < this.level.liquidY + 6 || this.phase === "won") return;
+    if (this.player.body.top < this.level.liquidY + 6) return;
+    // The way back is open after a boss, so falls still happen. They just don't cost anything.
+    if (this.phase === "won") {
+      this.powers.stop();
+      this.player.placeAt(this.safeSpot.x, this.safeSpot.y);
+      return;
+    }
     if (this.powers.catchFall()) return;
     this.powers.stop();
     const splash = Phaser.Display.Color.HexStringToColor(this.design?.liquidColor ?? "#3aa0ff").color;
@@ -1392,6 +1413,8 @@ export class LevelScene extends Phaser.Scene {
       score: this.score,
       weapon: this.weapon,
       collected: [...this.collected],
+      opened: [...this.opened],
+      usedBlocks: this.blocks.flatMap((b, i) => (b.used ? [i] : [])),
       heartsLost: this.heartsLost,
       elapsedMs: this.elapsedMs,
     };

@@ -53,6 +53,9 @@ function cleanSong(raw: unknown): Song | undefined {
   };
 }
 
+/** Names from the story's own format. Broader patterns also catch player words such as "McStinky". */
+const FIELD_NAME = /\b(sign|quip|boss|twist|power|enemy|liquid|weapon|hook|grow|hero|level)[A-Z]/;
+
 /** Fills anything missing or odd with a safe default, so a bad design never costs the player their story. */
 export function cleanDesign(raw: unknown, chapterCount: number): GameDesign | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -63,12 +66,11 @@ export function cleanDesign(raw: unknown, chapterCount: number): GameDesign | un
     (typeof value === "string" && value.trim().slice(0, max)) || fallback;
   const color = (value: unknown, fallback: string) =>
     typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
-  const list = (value: unknown) =>
-    (Array.isArray(value) ? value : [])
-      // Models sometimes pad with field names, like "bossQuips". Real lines have spaces and no camelCase.
-      .filter((v): v is string => typeof v === "string" && /\S\s+\S/.test(v) && !/[a-z][A-Z]/.test(v))
-      .slice(0, 3)
-      .map((v) => v.trim().slice(0, 120));
+  /** Models sometimes pad with field names, like "bossQuips". Real lines have spaces and no field names. */
+  const line = (value: unknown) => {
+    const real = typeof value === "string" && /\S\s+\S/.test(value) && !FIELD_NAME.test(value);
+    return real ? value.trim().slice(0, 120) : "";
+  };
   const chapters = Array.isArray(from.chapters) ? from.chapters : [];
   const used = new Set<string>();
   /** Three different powers, whatever the model says. Older stories have none, and stay that way. */
@@ -95,8 +97,8 @@ export function cleanDesign(raw: unknown, chapterCount: number): GameDesign | un
         liquidName: name(c.liquidName, "Goo"),
         liquidColor: color(c.liquidColor, "#3aa0ff"),
         enemyName: name(c.enemyName, "Minion"),
-        signs: list([c.signStart, c.signMiddle, c.signBoss]),
-        bossQuips: list([c.quipFirst, c.quipMiddle, c.quipLast]),
+        signs: [c.signStart, c.signMiddle, c.signBoss].map(line),
+        bossQuips: [c.quipFirst, c.quipMiddle, c.quipLast].map(line).filter(Boolean),
         power: power(c.power),
       };
     }),

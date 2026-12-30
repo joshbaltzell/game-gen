@@ -72,6 +72,7 @@ export default function MakePage() {
 
   const started = useRef(false);
   const game = useRef<SavedGame | null>(null);
+  const ticket = useRef("");
   const pieces = useRef<{ sprites: SpriteImages | null; backdrop: HTMLCanvasElement | null }>({
     sprites: null,
     backdrop: null,
@@ -101,7 +102,7 @@ export default function MakePage() {
       mark(sheet, "working");
       try {
         const { themeId, entries, story } = current;
-        const { image } = await post<{ image: string }>("/api/generate-art", { themeId, entries, story, sheet });
+        const { image } = await post<{ image: string }>("/api/generate-art", { themeId, entries, story, sheet, ticket: ticket.current });
         if (sheet !== "world") {
           const cut = await (sheet === "hero" ? sliceHero : sliceCast)(image);
           const sprites = { ...pieces.current.sprites, ...cut };
@@ -132,7 +133,9 @@ export default function MakePage() {
     markStarted();
     mark("story", "working");
     try {
-      const { story } = await post<{ story: StoryData }>("/api/generate-story", { themeId, entries });
+      const written = await post<{ story: StoryData; ticket: string }>("/api/generate-story", { themeId, entries });
+      const { story } = written;
+      ticket.current = written.ticket;
       const id = crypto.randomUUID();
       game.current = { id, createdAt: Date.now(), themeId, entries, story, hero: null, cast: null, world: null, cover: null };
       setStory(story);
@@ -220,21 +223,26 @@ export default function MakePage() {
                 Make this game
               </button>
             )}
-            {finished && (
+            {finished && saveProblem && (
+              <button type="button" className="button bg-sun text-ink" onClick={() => keep({})}>
+                Save again
+              </button>
+            )}
+            {finished && !saveProblem && (
               <Link href={`/play?game=${gameId}`} className="button drop-in bg-sun text-ink">
                 {artFailed ? "Play with stand-in art" : "Play"}
               </Link>
             )}
             {status.story === "failed" && (
-              <Link href="/create" className="link">
+              <Link href="/create" className="link" onClick={() => draft.sendBack()}>
                 Change the words
               </Link>
             )}
           </div>
           {saveProblem && (
             <p role="alert" className="mt-4 rounded-lg bg-paper px-4 py-3 text-ink">
-              This browser couldn&rsquo;t save the game, so it can&rsquo;t be played yet. Free up some space or leave
-              private browsing, then try again.
+              This browser couldn&rsquo;t save the game, so it can&rsquo;t be played yet. Free up some space, then
+              save again. Keep this page open, or the game will be lost.
             </p>
           )}
         </div>

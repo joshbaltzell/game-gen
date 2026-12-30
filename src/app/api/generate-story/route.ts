@@ -4,6 +4,7 @@ import { getOpenAIClient } from "@/lib/server/openai";
 import { STORY_MODEL } from "@/lib/server/models";
 import { buildStoryRequest, readStory, storySchema } from "@/lib/server/storyPrompt";
 import { cleanEntries, cleanStory, findFlaggedFields } from "@/lib/server/entries";
+import { signStory } from "@/lib/server/ticket";
 import { checkLimits } from "@/lib/server/rateLimit";
 import { describeUpstreamError, fail } from "@/lib/server/errors";
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
       if (!story) console.error(`Story attempt ${attempt} was unreadable:`, response.status, response.incomplete_details);
     }
     if (!story) return fail(502, "The story came back garbled. Try again.");
-    return NextResponse.json({ story });
+    return NextResponse.json({ story, ticket: signStory(theme.id, entries, story) });
   } catch (error) {
     const { status, message } = describeUpstreamError(error);
     return fail(status, message);

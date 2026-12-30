@@ -5,7 +5,7 @@ import { getOpenAIClient } from "@/lib/server/openai";
 import { CAST_QUALITY, HERO_QUALITY, IMAGE_MODEL, WORLD_QUALITY } from "@/lib/server/models";
 import { buildCastPrompt, buildHeroPrompt, buildWorldPrompt } from "@/lib/server/artPrompts";
 import { cleanEntries, cleanStory } from "@/lib/server/entries";
-import { checkBlockedWords } from "@/data/blockedWords";
+import { isSigned } from "@/lib/server/ticket";
 import { checkLimits } from "@/lib/server/rateLimit";
 import { describeUpstreamError, fail } from "@/lib/server/errors";
 
@@ -21,8 +21,15 @@ export async function POST(request: Request) {
   const story = cleanStory(body.story, theme.levelCount);
   if (!entries || !story) return fail(400, "The story is missing. Start again from the form.");
 
-  const allText = [...Object.values(entries), JSON.stringify(story)].join(" ");
-  if (checkBlockedWords(allText).blocked) return fail(422, "Some of those words aren't allowed.");
+  try {
+    // The words were checked when the story was written, so only draw a story written here.
+    if (!isSigned(body.ticket, theme.id, entries, body.story)) {
+      return fail(403, "That story can't be drawn. Start again from the form.");
+    }
+  } catch (error) {
+    const { status, message } = describeUpstreamError(error);
+    return fail(status, message);
+  }
 
   // Three sheets per game, plus room for one retry of each.
   const limited = checkLimits(request, "art", 6);

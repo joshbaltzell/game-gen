@@ -3,7 +3,8 @@ import { themes } from "@/data/themes";
 import { CAST_CELLS, CAST_COLS, CAST_ROWS, HERO_CELLS } from "@/lib/art/castLayout";
 import { buildCastPrompt, buildHeroPrompt, buildWorldPrompt } from "./artPrompts";
 import { cleanDesign, cleanEntries, cleanStory } from "./entries";
-import { RateLimiter } from "./rateLimit";
+import { RateLimiter, clientAddress, readLimit } from "./rateLimit";
+import { isSigned, signStory } from "./ticket";
 import { buildStoryRequest, readStory } from "./storyPrompt";
 
 const theme = themes[0];
@@ -60,15 +61,20 @@ describe("cleanDesign", () => {
     expect(design.weaponStyle).toBe("shoot");
     expect(design.weaponColor).toMatch(/^#[0-9a-f]{6}$/i);
     expect(design.chapters).toHaveLength(3);
-    expect(design.chapters[0]).toMatchObject({ twist: "none", signs: [] });
+    expect(design.chapters[0]).toMatchObject({ twist: "none", signs: ["", "", ""] });
     expect(design.chapters[0].liquidColor).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
   it("drops field names the model used as filler", () => {
     const chapter = { signStart: "Mind the soup.", signMiddle: "bossQuips are not a sign", signBoss: "bossQuips", quipFirst: "twistIsWrong" };
     const [first] = cleanDesign({ chapters: [chapter] }, 1)!.chapters;
-    expect(first.signs).toEqual(["Mind the soup."]);
+    expect(first.signs).toEqual(["Mind the soup.", "", ""]);
     expect(first.bossQuips).toEqual([]);
+  });
+
+  it("keeps lines that mention names like McStinky, and keeps each sign in its place", () => {
+    const chapter = { signStart: "", signMiddle: "McStinky was here.", signBoss: "Turn back, DJ PizzaCat!" };
+    expect(cleanDesign({ chapters: [chapter] }, 1)!.chapters[0].signs).toEqual(["", "McStinky was here.", "Turn back, DJ PizzaCat!"]);
   });
 
   it("gives each chapter a different power, whatever the model says", () => {
@@ -174,5 +180,40 @@ describe("RateLimiter", () => {
     expect(limiter.take("b", limit).ok).toBe(true);
     now = 1000;
     expect(limiter.take("a", limit).ok).toBe(true);
+  });
+
+  it("keeps the daily count when it clears out old visitors", () => {
+    let now = 0;
+    const limiter = new RateLimiter(() => now);
+    const daily = { max: 1, windowMs: 24_000 };
+    limiter.take("everyone", daily);
+    for (let i = 0; i < 5000; i++) limiter.take(`visitor-${i}`, { max: 1, windowMs: 1000 });
+    now = 2000;
+    limiter.take("one-more", { max: 1, windowMs: 1000 });
+    expect(limiter.take("everyone", daily).ok).toBe(false);
+  });
+
+  it("treats zero as a real limit", () => {
+    expect(readLimit("0", 12)).toBe(0);
+    for (const value of [undefined, "", "lots", "-3"]) expect(readLimit(value, 12)).toBe(12);
+    expect(new RateLimiter(() => 0).take("a", { max: 0, windowMs: 1000 })).toEqual({ ok: false, retryAfterSeconds: 1 });
+  });
+
+  it("can't be dodged with a made-up address", () => {
+    const from = (value: string) => new Request("http://x", { headers: { "x-forwarded-for": value } });
+    expect(clientAddress(from("1.1.1.1"), false)).toBe(clientAddress(from("2.2.2.2"), false));
+    expect(clientAddress(from("made-up, 9.9.9.9"), true)).toBe("9.9.9.9");
+  });
+});
+
+describe("story tickets", () => {
+  it("only accept the exact story this server wrote", () => {
+    const ticket = signStory(theme.id, entries, story, "key");
+    const returned = JSON.parse(JSON.stringify(story));
+    expect(isSigned(ticket, theme.id, entries, returned, "key")).toBe(true);
+    expect(isSigned(ticket, theme.id, entries, { ...returned, title: "Mine" }, "key")).toBe(false);
+    expect(isSigned(ticket, theme.id, { ...entries, heroName: "Else" }, returned, "key")).toBe(false);
+    expect(isSigned(ticket, theme.id, entries, returned, "other key")).toBe(false);
+    expect(isSigned(undefined, theme.id, entries, returned, "key")).toBe(false);
   });
 });

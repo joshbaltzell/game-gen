@@ -32,7 +32,7 @@ export function DevGame({ sample, chapter, atBoss, power, feel, all }: DevGamePr
       chapter,
       score: 0,
       weapon: null,
-      resume: atBoss ? { checkpoint: 2, score: 0, weapon: null, collected: [], heartsLost: 0, elapsedMs: 0 } : null,
+      resume: atBoss ? { checkpoint: 2, score: 0, weapon: null, collected: [], opened: [], usedBlocks: [], heartsLost: 0, elapsedMs: 0 } : null,
     }),
     [chapter, atBoss],
   );

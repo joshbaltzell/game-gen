@@ -108,12 +108,17 @@ export class Boss extends Actor {
     return "hurt";
   }
 
+  /** Runs even while time is stopped, so a frozen boss can be hit more than once. */
+  recover(delta: number): void {
+    if (this.dead) return;
+    this.immuneMs = Math.max(0, this.immuneMs - delta);
+    this.view.setAlpha(this.immune && Math.floor(this.immuneMs / 60) % 2 === 0 ? 0.55 : 1);
+  }
+
   update(delta: number): void {
     if (this.dead) return;
-    this.immuneMs -= delta;
     this.clock += delta;
     this.modeMs += delta;
-    this.view.setAlpha(this.immune && Math.floor(this.clock / 60) % 2 === 0 ? 0.55 : 1);
     if (this.kind === "charger") this.updateCharger();
     else if (this.kind === "orbiter") this.updateOrbiter(delta);
     else this.updateOverlord();

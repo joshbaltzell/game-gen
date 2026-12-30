@@ -34,7 +34,7 @@ interface GameEvents {
   hud: (state: HudState) => void;
   "boss-intro": (chapter: number) => void;
   "boss-fight": () => void;
-  "boss-hit": (hitsLeft: number) => void;
+  "boss-hit": (boss: { hp: number; maxHp: number }) => void;
   "checkpoint-reached": () => void;
   "power-ready": (power: { id: PowerId; name: string }) => void;
   "level-clear": (result: LevelResult) => void;

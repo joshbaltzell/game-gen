@@ -92,5 +92,8 @@ To try every superpower, open `/dev?all=1` and press `[` and `]` to switch. Add 
 
 ## Before putting it online
 
+Set `BEHIND_PROXY=true` if your host adds each visitor's address, as Vercel does. Without it, all visitors share one
+hourly limit.
+
 Spending limits are counted in memory. They reset when the server restarts, and each server instance counts
 separately. On serverless hosting, move them to shared storage first, and set a budget limit in your OpenAI account.

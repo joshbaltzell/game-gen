@@ -26,6 +26,9 @@ export interface ResumePoint {
   weapon: WeaponType | null;
   /** Indexes of coins already collected. */
   collected: number[];
+  /** Indexes of power crystals already opened, and of blocks already emptied or broken. */
+  opened: number[];
+  usedBlocks: number[];
   heartsLost: number;
   elapsedMs: number;
 }

@@ -30,13 +30,14 @@ export default function CreatePage() {
 
   // Coming back from the making page puts the same words in the form.
   useEffect(() => {
-    const { themeId, entries, flaggedFields } = useDraft.getState();
+    const { themeId, entries, returning, flaggedFields } = useDraft.getState();
     const saved = themeId ? getThemeById(themeId) : undefined;
-    if (!saved || flaggedFields.length === 0) return;
+    if (!saved || !returning) return;
     // Read after the first render, because the server can't see the saved words.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(saved);
     setWords(entries);
+    if (flaggedFields.length === 0) return;
     setBad(Object.fromEntries(flaggedFields.map((id) => [id, "Try another word"])));
     setProblem("Some of those words aren't allowed. Swap the marked ones and try again.");
   }, []);
