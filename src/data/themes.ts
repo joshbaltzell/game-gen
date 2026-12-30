@@ -5,7 +5,6 @@ export const themes: Theme[] = [
     id: "space",
     name: "Space Adventure",
     description: "Blast off to the stars and save the galaxy!",
-    icon: "🚀",
     blanks: [
       {
         id: "heroName", label: "Hero's Name", placeholder: "Captain Nova", partOfSpeech: "name", maxLength: 20,
@@ -44,20 +43,24 @@ export const themes: Theme[] = [
         suggestions: ["Asteroid Field", "Ion Storm", "Gravity Well", "Plasma Minefield", "Solar Flare", "Dark Matter Cloud", "Wormhole Trap", "Laser Grid", "Space Debris", "Cosmic Rift"],
       },
       {
+        id: "superpower", label: "Silly Superpower", placeholder: "Rocket Burp", partOfSpeech: "noun", maxLength: 25,
+        suggestions: ["Rocket Burp", "Moon Sneeze", "Magnetic Feet", "Time Hiccups", "Alien Impressions", "Zero-G Belly Flop", "Laser Eyebrows", "Invisible Pajamas", "Asteroid Juggling", "Freeze Breath"],
+      },
+      {
         id: "victoryAction", label: "Victory Celebration", placeholder: "moonwalking", partOfSpeech: "verb", maxLength: 20,
         suggestions: ["moonwalking", "zero-G dancing", "star surfing", "cosmic dabbing", "rocket spinning", "laser pointing", "orbit flipping", "meteor sliding", "space strutting", "nova bursting"],
       },
     ],
-    artDirection: "16-bit retro pixel art, sci-fi space theme, dark starry backgrounds, neon accents, cosmic colors",
-    storyPromptTemplate: "space adventure",
+    genre: "space adventure",
+    color: "#4338C4",
+    page:
+      "The galaxy has one hope left: {heroName}, a {heroAdj} space captain who never goes anywhere without a trusty {heroWeapon} and a loyal {sidekick}. The secret plan? A superpower known only as {superpower}. Tonight, trouble is brewing on {planet}. The {villainAdj} {villainName} has scattered every last one of the {collectible} across the stars. To get them back, our captain must cross the dreaded {obstacle}. If it all works out, there will be {victoryAction} until morning.",
     levelCount: 3,
-    colorPalette: ["#0B0C2A", "#1B2838", "#00D4FF", "#FF6B35", "#FFFFFF"],
   },
   {
     id: "fantasy",
     name: "Fantasy Quest",
     description: "Embark on a magical journey through enchanted lands!",
-    icon: "🏰",
     blanks: [
       {
         id: "heroName", label: "Hero's Name", placeholder: "Thornwick", partOfSpeech: "name", maxLength: 20,
@@ -96,20 +99,24 @@ export const themes: Theme[] = [
         suggestions: ["Cursed Swamp", "Thorn Maze", "Lava Bridge", "Enchanted Fog", "Goblin Ambush", "Poison Swamp", "Collapsing Ruins", "Dark Forest", "Spider Nest", "Ice Cavern"],
       },
       {
+        id: "superpower", label: "Silly Superpower", placeholder: "Dragon Hiccups", partOfSpeech: "noun", maxLength: 25,
+        suggestions: ["Dragon Hiccups", "Turning Foes into Pie", "Ghost Tiptoes", "Shrinking Sneeze", "Cloud Baking", "Thunder Belly Flop", "Troll Swapping", "Beard Lasso", "Moonwalk Magic", "Giant Pet Riding"],
+      },
+      {
         id: "victoryAction", label: "Victory Celebration", placeholder: "feasting", partOfSpeech: "verb", maxLength: 20,
         suggestions: ["feasting", "sword juggling", "dragon riding", "spell casting", "crown wearing", "potion toasting", "shield bashing", "banner waving", "lute playing", "bonfire dancing"],
       },
     ],
-    artDirection: "16-bit retro pixel art, high fantasy theme, lush green forests, stone castles, magical glowing effects",
-    storyPromptTemplate: "fantasy adventure",
+    genre: "fantasy adventure",
+    color: "#1C7A50",
+    page:
+      "Long ago in {kingdom}, there lived a {heroAdj} hero named {heroName}, who was known for two things: a legendary {heroWeapon} and a very chatty {sidekick}. There were also whispers of a secret talent for {superpower}. All was well until the {villainAdj} {villainName} stole the {collectible} and hid them beyond the {obstacle}. Nobody else was brave enough to go. The whole kingdom is already planning the {victoryAction}.",
     levelCount: 3,
-    colorPalette: ["#1a3a2a", "#2d5a3d", "#7ddf64", "#ffd700", "#8b4513"],
   },
   {
     id: "underwater",
     name: "Ocean Odyssey",
     description: "Dive deep into the mysterious ocean depths!",
-    icon: "🌊",
     blanks: [
       {
         id: "heroName", label: "Hero's Name", placeholder: "Coral", partOfSpeech: "name", maxLength: 20,
@@ -148,20 +155,24 @@ export const themes: Theme[] = [
         suggestions: ["Whirlpool", "Poison Ink Cloud", "Giant Clam Trap", "Electric Current", "Coral Spikes", "Urchin Minefield", "Dark Trench", "Pressure Zone", "Shark Patrol", "Kelp Tangle"],
       },
       {
+        id: "superpower", label: "Silly Superpower", placeholder: "Bubble Burping", partOfSpeech: "noun", maxLength: 25,
+        suggestions: ["Bubble Burping", "Whirlpool Twirl", "Ink Vanishing", "Clam Shield", "Sonar Singing", "Seahorse Riding", "Tentacle Grab", "Deep Freeze", "Shrimp Shrinking", "Tidal Belly Flop"],
+      },
+      {
         id: "victoryAction", label: "Victory Celebration", placeholder: "splashing", partOfSpeech: "verb", maxLength: 20,
         suggestions: ["splashing", "bubble blowing", "wave surfing", "dolphin riding", "pearl tossing", "coral dancing", "tide spinning", "reef parading", "shell drumming", "whirlpool twirling"],
       },
     ],
-    artDirection: "16-bit retro pixel art, underwater ocean theme, deep blue and turquoise, coral reefs, bioluminescent creatures",
-    storyPromptTemplate: "underwater adventure",
+    genre: "underwater adventure",
+    color: "#0A6E96",
+    page:
+      "Far below the waves lies {reef}, home of {heroName}, the most {heroAdj} swimmer in the sea. Armed with a {heroWeapon} and joined by a {sidekick}, our hero has a big problem. Luckily, our hero has been practicing {superpower}. The {villainAdj} {villainName} has swept away the {collectible}, and the only way to reach them is straight through the {obstacle}. Win them back, and the reef will celebrate with {victoryAction}.",
     levelCount: 3,
-    colorPalette: ["#001a33", "#003366", "#00bfff", "#ff6b9d", "#00ff88"],
   },
   {
     id: "jungle",
     name: "Jungle Expedition",
     description: "Explore the wild and untamed jungle!",
-    icon: "🌴",
     blanks: [
       {
         id: "heroName", label: "Explorer's Name", placeholder: "Rex Vine", partOfSpeech: "name", maxLength: 20,
@@ -200,14 +211,19 @@ export const themes: Theme[] = [
         suggestions: ["Quicksand Pit", "Swinging Log Trap", "Poison Dart Wall", "Vine Snare", "Lava Stream", "Spike Pit", "Boulder Roll", "Piranha River", "Collapsing Bridge", "Thorn Barrier"],
       },
       {
+        id: "superpower", label: "Silly Superpower", placeholder: "Banana Slide", partOfSpeech: "noun", maxLength: 25,
+        suggestions: ["Banana Slide", "Monkey Tongue Grab", "Coconut Bombs", "Gorilla Stomp", "Chameleon Vanish", "Termite Shrinking", "Tornado Dancing", "Snack Curse", "Parrot Fetching", "Vine Rewind"],
+      },
+      {
         id: "victoryAction", label: "Victory Celebration", placeholder: "drumming", partOfSpeech: "verb", maxLength: 20,
         suggestions: ["drumming", "vine swinging", "war dancing", "chest beating", "torch twirling", "mask wearing", "totem building", "bonfire leaping", "canopy gliding", "river splashing"],
       },
     ],
-    artDirection: "16-bit retro pixel art, tropical jungle theme, dense green foliage, ancient stone ruins, warm golden light",
-    storyPromptTemplate: "jungle adventure",
+    genre: "jungle adventure",
+    color: "#B04A10",
+    page:
+      "Deep in the jungle stands {temple}, where the {collectible} have rested for a thousand years. Then came {villainName}, the most {villainAdj} ruler the jungle has ever seen. Only one {heroAdj} explorer can stop this: {heroName}, with a {heroWeapon} in one hand and a {sidekick} close behind. It helps to be the world champion of {superpower}. First, there's the small matter of the {obstacle}. After that, it's {victoryAction} for everyone.",
     levelCount: 3,
-    colorPalette: ["#1a3300", "#336600", "#66cc00", "#ffcc00", "#8b4513"],
   },
 ];
 

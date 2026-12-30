@@ -1,69 +1,33 @@
 "use client";
 
-import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
-import { StartGame } from "@/game/main";
-import { EventBus } from "@/game/EventBus";
-
-export interface IRefPhaserGame {
-  game: Phaser.Game | null;
-  scene: Phaser.Scene | null;
-}
+import { useEffect, useRef } from "react";
+import { startGame } from "@/game/main";
+import type { GameSession } from "@/game/session";
 
 interface PhaserGameProps {
-  currentActiveScene?: (scene: Phaser.Scene) => void;
+  session: GameSession;
+  muted: boolean;
 }
 
-const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
-  function PhaserGame({ currentActiveScene }, ref) {
-    const game = useRef<Phaser.Game | null>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
+/** Hosts the canvas. All other communication goes through the EventBus. */
+export default function PhaserGame({ session, muted }: PhaserGameProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const startMuted = useRef(muted);
 
-    useLayoutEffect(() => {
-      if (game.current === null && containerRef.current) {
-        game.current = StartGame(containerRef.current.id);
+  useEffect(() => {
+    if (!container.current) return;
+    const game = startGame(container.current, session, startMuted.current);
+    // Phaser checks the size now and then, and can miss a phone turning.
+    const watcher = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (game.isBooted && width > 0 && height > 0) game.scale.setParentSize(width, height);
+    });
+    watcher.observe(container.current);
+    return () => {
+      watcher.disconnect();
+      game.destroy(true);
+    };
+  }, [session]);
 
-        if (typeof ref === "function") {
-          ref({ game: game.current, scene: null });
-        } else if (ref) {
-          ref.current = { game: game.current, scene: null };
-        }
-      }
-
-      return () => {
-        if (game.current) {
-          game.current.destroy(true);
-          game.current = null;
-        }
-      };
-    }, [ref]);
-
-    useEffect(() => {
-      const onSceneReady = (scene: Phaser.Scene) => {
-        if (currentActiveScene) {
-          currentActiveScene(scene);
-        }
-        if (typeof ref === "function") {
-          ref({ game: game.current, scene });
-        } else if (ref) {
-          ref.current = { game: game.current, scene };
-        }
-      };
-
-      EventBus.on("current-scene-ready", onSceneReady);
-
-      return () => {
-        EventBus.removeListener("current-scene-ready", onSceneReady);
-      };
-    }, [currentActiveScene, ref]);
-
-    return (
-      <div
-        id="game-container"
-        ref={containerRef}
-        className="w-full h-full"
-      />
-    );
-  }
-);
-
-export default PhaserGame;
+  return <div ref={container} className="h-full w-full" aria-hidden="true" />;
+}

@@ -1,6 +1,10 @@
+import { compose, type Mood } from "../music/compose";
+import { render } from "../music/render";
+import type { Song } from "@/types/music";
+
 /**
  * Procedural audio system — generates all SFX and music using Web Audio API.
- * No external audio files needed. Produces retro chiptune-style sounds.
+ * No external audio files needed.
  *
  * Completely standalone — does NOT use Phaser's sound system or cache.
  * This avoids React Strict Mode issues where Phaser scenes get destroyed
@@ -8,10 +12,10 @@
  *
  * Usage:
  *   const audio = new AudioManager();
- *   await audio.init();
+ *   await audio.init(song);
  *   registry.set("audioManager", audio);
  *   audio.play("sfx-jump");
- *   audio.startMusic();
+ *   audio.startMusic({ chapter: 0, boss: false });
  */
 
 export type SfxKey =
@@ -24,16 +28,26 @@ export type SfxKey =
   | "sfx-level-complete"
   | "sfx-power-up";
 
+const MUSIC_VOLUME = 0.5;
+
 export class AudioManager {
   private buffers = new Map<string, AudioBuffer>();
   private ctx: AudioContext | null = null;
   private musicSource: AudioBufferSourceNode | null = null;
   private musicGain: GainNode | null = null;
-  private musicPlaying = false;
-  private readonly musicKey = "music-bg";
+  /** Loops already made, by mood. */
+  private readonly loops = new Map<string, Promise<AudioBuffer>>();
+  private song: Song | null = null;
+  /** What should be playing. A loop that finishes late checks this before it starts. */
+  private wanted: string | null = null;
+  /** Coins chime in the song's key. */
+  private coinRate = 1;
+  private muted = false;
 
   /** Generate all sound buffers. Safe to call even if scene is destroyed mid-render. */
-  async init(): Promise<void> {
+  async init(song: Song): Promise<void> {
+    this.song = song;
+    this.coinRate = 2 ** ((((song.key + 3) % 12) - 6) / 12);
     const generators: [string, () => Promise<AudioBuffer>][] = [
       ["sfx-jump", () => this.genJump()],
       ["sfx-coin", () => this.genCoin()],
@@ -43,7 +57,6 @@ export class AudioManager {
       ["sfx-boss-defeat", () => this.genBossDefeat()],
       ["sfx-level-complete", () => this.genLevelComplete()],
       ["sfx-power-up", () => this.genPowerUp()],
-      [this.musicKey, () => this.genBackgroundMusic()],
     ];
 
     for (const [key, generator] of generators) {
@@ -54,6 +67,8 @@ export class AudioManager {
         console.warn(`AudioManager: failed to generate "${key}"`, err);
       }
     }
+    // Started early but not waited for. Music can join a moment after the game begins.
+    this.loop({ chapter: 0, boss: false }).catch(() => {});
   }
 
   /** Lazily create or return the shared AudioContext */
@@ -64,8 +79,22 @@ export class AudioManager {
     return this.ctx;
   }
 
-  /** Play a sound effect by key */
-  play(key: SfxKey): void {
+  /** Silences or restores everything. Music keeps its place. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.musicGain) this.musicGain.gain.value = muted ? 0 : MUSIC_VOLUME;
+  }
+
+  /** Pauses all sound along with the game. */
+  setPaused(paused: boolean): void {
+    if (!this.ctx || this.ctx.state === "closed") return;
+    if (paused) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
+  /** Play a sound effect by key. `rate` above 1 raises the pitch. */
+  play(key: SfxKey, rate = 1): void {
+    if (this.muted) return;
     try {
       const buffer = this.buffers.get(key);
       if (!buffer) return;
@@ -77,6 +106,7 @@ export class AudioManager {
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
+      source.playbackRate.value = key === "sfx-coin" ? rate * this.coinRate : rate;
 
       const gain = ctx.createGain();
       gain.gain.value = 0.5;
@@ -88,36 +118,44 @@ export class AudioManager {
     }
   }
 
-  /** Start background music loop */
-  startMusic(): void {
-    try {
-      if (this.musicPlaying) return;
-
-      const buffer = this.buffers.get(this.musicKey);
-      if (!buffer) return;
-
-      const ctx = this.getContext();
-      if (ctx.state === "suspended") {
-        ctx.resume();
-      }
-
-      this.musicSource = ctx.createBufferSource();
-      this.musicSource.buffer = buffer;
-      this.musicSource.loop = true;
-
-      this.musicGain = ctx.createGain();
-      this.musicGain.gain.value = 0.25;
-
-      this.musicSource.connect(this.musicGain).connect(ctx.destination);
-      this.musicSource.start(0);
-      this.musicPlaying = true;
-    } catch {
-      // Ignore
+  private loop(mood: Mood): Promise<AudioBuffer> {
+    const key = `${mood.chapter} ${mood.boss}`;
+    let made = this.loops.get(key);
+    if (!made) {
+      made = render(compose(this.song!, mood));
+      this.loops.set(key, made);
     }
+    return made;
+  }
+
+  /** Plays the song the way this chapter or boss wants it. Does nothing if that's already playing. */
+  startMusic(mood: Mood): void {
+    const key = `${mood.chapter} ${mood.boss}`;
+    if (!this.song || this.wanted === key) return;
+    this.stopMusic();
+    this.wanted = key;
+    this.loop(mood)
+      .then((buffer) => {
+        if (this.wanted !== key) return;
+        const ctx = this.getContext();
+        if (ctx.state === "suspended") void ctx.resume();
+        this.musicSource = ctx.createBufferSource();
+        this.musicSource.buffer = buffer;
+        this.musicSource.loop = true;
+        this.musicGain = ctx.createGain();
+        this.musicGain.gain.value = this.muted ? 0 : MUSIC_VOLUME;
+        this.musicSource.connect(this.musicGain).connect(ctx.destination);
+        this.musicSource.start(0);
+        // Ready before the boss is, so the change is instant.
+        if (!mood.boss) return this.loop({ ...mood, boss: true });
+      })
+      // The game is still fine without music.
+      .catch((err) => console.warn("AudioManager: no music", err));
   }
 
   /** Stop background music */
   stopMusic(): void {
+    this.wanted = null;
     try {
       if (this.musicSource) {
         this.musicSource.stop();
@@ -128,7 +166,6 @@ export class AudioManager {
         this.musicGain.disconnect();
         this.musicGain = null;
       }
-      this.musicPlaying = false;
     } catch {
       // Ignore
     }
@@ -319,50 +356,6 @@ export class AudioManager {
       osc.connect(gain).connect(ctx.destination);
       osc.start(0);
       osc.stop(0.3);
-    });
-  }
-
-  // ── Background music: 4-second looping chiptune melody + bass ──
-  private genBackgroundMusic(): Promise<AudioBuffer> {
-    const duration = 4.0;
-    return this.render(duration, (ctx) => {
-      // Melody: C major pentatonic phrase (square wave)
-      const melody = [
-        523, 587, 659, 784, 659, 587, 523, 440, // bar 1-2
-        523, 659, 784, 880, 784, 659, 523, 587, // bar 3-4
-      ];
-      const noteLen = duration / melody.length; // 0.25s per note
-
-      for (let i = 0; i < melody.length; i++) {
-        const t = i * noteLen;
-        const osc = ctx.createOscillator();
-        osc.type = "square";
-        osc.frequency.value = melody[i];
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.12, t);
-        gain.gain.setValueAtTime(0.12, t + noteLen * 0.8);
-        gain.gain.linearRampToValueAtTime(0, t + noteLen * 0.95);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + noteLen);
-      }
-
-      // Bass: root notes (triangle wave)
-      const bass = [262, 262, 220, 220, 262, 262, 294, 294];
-      const bassLen = duration / bass.length; // 0.5s per note
-      for (let i = 0; i < bass.length; i++) {
-        const t = i * bassLen;
-        const osc = ctx.createOscillator();
-        osc.type = "triangle";
-        osc.frequency.value = bass[i];
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.15, t);
-        gain.gain.setValueAtTime(0.15, t + bassLen * 0.7);
-        gain.gain.linearRampToValueAtTime(0, t + bassLen * 0.95);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + bassLen);
-      }
     });
   }
 }

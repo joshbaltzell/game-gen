@@ -1,55 +1,71 @@
-// Standalone EventBus — no Phaser dependency so it's safe to import from SSR contexts
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Listener = (...args: any[]) => void;
+import type { LevelResult, LevelStart, ResumePoint } from "./session";
+import type { PowerId } from "@/types/powers";
+import type { WeaponType } from "@/types/game";
 
-class SimpleEventEmitter {
-  private events: Map<string, Listener[]> = new Map();
+export interface HudState {
+  hearts: number;
+  maxHearts: number;
+  coins: number;
+  totalCoins: number;
+  score: number;
+  weapon: WeaponType;
+  starSecondsLeft: number;
+  /** Grown by a snack. The next hit shrinks the hero instead of costing a heart. */
+  big: boolean;
+  power: {
+    slot: number;
+    id: PowerId;
+    name: string;
+    /** From 0 to 1: how charged, or how close to being ready. */
+    level: number;
+    active: boolean;
+  };
+  /** Opened, and how many there are. */
+  crystals: [number, number];
+  /** Which signpost the hero is standing at. */
+  sign: number | null;
+  boss: { hp: number; maxHp: number } | null;
+}
 
-  on(event: string, fn: Listener): this {
-    const listeners = this.events.get(event) || [];
-    listeners.push(fn);
-    this.events.set(event, listeners);
-    return this;
-  }
+/** Messages between React, which draws all text, and Phaser, which draws the world. */
+interface GameEvents {
+  /** Textures are ready and a level can start. */
+  ready: () => void;
+  hud: (state: HudState) => void;
+  "boss-intro": (chapter: number) => void;
+  "boss-fight": () => void;
+  "boss-hit": (hitsLeft: number) => void;
+  "checkpoint-reached": () => void;
+  "power-ready": (power: { id: PowerId; name: string }) => void;
+  "level-clear": (result: LevelResult) => void;
+  "player-down": (resume: ResumePoint) => void;
 
-  off(event: string, fn?: Listener): this {
-    if (!fn) {
-      this.events.delete(event);
-    } else {
-      const listeners = this.events.get(event) || [];
-      this.events.set(
-        event,
-        listeners.filter((l) => l !== fn)
-      );
-    }
-    return this;
-  }
+  "start-level": (start: LevelStart) => void;
+  pause: () => void;
+  resume: () => void;
+  mute: (muted: boolean) => void;
+}
 
-  // Alias for compatibility
-  removeListener(event: string, fn?: Listener): this {
-    return this.off(event, fn);
-  }
+type Listeners = { [K in keyof GameEvents]?: Set<GameEvents[K]> };
 
-  once(event: string, fn: Listener): this {
-    const wrapped: Listener = (...args: unknown[]) => {
-      fn(...args);
-      this.off(event, wrapped);
+// No Phaser import here, so React pages can load this while rendering on the server.
+class TypedEventBus {
+  private listeners: Listeners = {};
+
+  /** Adds a listener and returns a function that removes it. */
+  on<K extends keyof GameEvents>(event: K, fn: GameEvents[K]): () => void {
+    const set = (this.listeners[event] ??= new Set() as Listeners[K]) as Set<GameEvents[K]>;
+    set.add(fn);
+    return () => {
+      set.delete(fn);
     };
-    return this.on(event, wrapped);
   }
 
-  emit(event: string, ...args: unknown[]): this {
-    const listeners = this.events.get(event) || [];
-    for (const fn of listeners) {
-      fn(...args);
-    }
-    return this;
-  }
-
-  removeAllListeners(): this {
-    this.events.clear();
-    return this;
+  emit<K extends keyof GameEvents>(event: K, ...args: Parameters<GameEvents[K]>): void {
+    const set = this.listeners[event] as Set<(...a: Parameters<GameEvents[K]>) => void> | undefined;
+    // Copied first, because a listener may remove itself while this runs.
+    for (const fn of [...(set ?? [])]) fn(...args);
   }
 }
 
-export const EventBus = new SimpleEventEmitter();
+export const EventBus = new TypedEventBus();

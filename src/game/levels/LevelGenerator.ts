@@ -1,60 +1,50 @@
 import type {
+  BossType,
+  EnemyPlacement,
+  HazardPlacement,
   LevelData,
   PlatformData,
-  EnemyPlacement,
-  CollectiblePlacement,
-  PowerUpPlacement,
-  BossPlacement,
-  BossType,
+  Point,
 } from "@/types/game";
+import { FEEL, type Feel } from "@/game/physics";
+import { seededRandom, type Random } from "@/lib/seededRandom";
 
-// ---------------------------------------------------------------------------
-// Chunk-based Level Generator
-//
-// Inspired by classic 2D platformer level design (Mario, Celeste, Spelunky):
-//   • Handcrafted reusable "chunks" guarantee every jump is reachable
-//   • Ground continuity is enforced at chunk boundaries
-//   • Difficulty controls which chunks appear and enemy density
-//   • Every gap has stepping-stone platforms within physics reach
-//
-// Player physics (from Player.ts):
-//   jump -720, gravity 1400 (+560 on fall), speed 340, hold 180 ms
-//   → tap jump ≈ 2.5 tiles high, hold jump ≈ 3.8 tiles high
-//   → horizontal reach ≈ 5 tiles during a full jump
-//   → coyote time 80ms, jump buffer 100ms
-//
-// All chunks are designed within these limits.
-// ---------------------------------------------------------------------------
+/**
+ * Builds a level by joining hand-made chunks.
+ *
+ * Every chunk starts and ends on solid ground, and every jump inside one is within reach of
+ * a single jump. `LevelGenerator.test.ts` checks both across many seeds, using the numbers
+ * in `physics.ts`. The same seed always gives the same level.
+ */
 
-/** Pure-data definition for a level chunk (section). Positions are in tiles,
- *  relative to the chunk's left edge. Row 0 = top, GROUND_ROW = ground. */
-interface ChunkDef {
-  name: string;
-  /** Width of the chunk in tiles */
-  width: number;
-  /** Minimum difficulty level (1-3) for this chunk to appear */
-  minDiff: number;
-  /** Chunk role for pacing: "breather" chunks give the player a rest */
-  role?: "breather" | "combat" | "platforming";
-  /** Ground segments: [startTile, widthTiles][] — ground at GROUND_ROW */
-  ground: [number, number][];
-  /** Floating platforms: [startTile, tilesAboveGround, widthTiles][] */
-  platforms: [number, number, number][];
-  /** Enemy spawn points */
-  enemies: {
-    tile: number;
-    above: number;
-    type: "patrol" | "flying";
-    dist?: number;
-  }[];
-  /** Collectible positions: [tile, tilesAboveGround][] */
-  coins: [number, number][];
+interface PlatformOptions {
+  kind: "crumble" | "moving";
+  /** Travel in tiles. Negative `dy` goes up. */
+  dx?: number;
+  dy?: number;
+  ms?: number;
 }
 
-// Ground row in a 12-tile-high world (0-indexed)
-const G = 11;
+/** Positions are in tiles from the chunk's left edge. "Above" counts rows up from the ground. */
+interface ChunkDef {
+  name: string;
+  width: number;
+  /** First chapter (1 to 3) this chunk can appear in. */
+  minDiff: number;
+  /** Breathers give the player a rest between harder chunks. */
+  role?: "breather" | "combat" | "platforming";
+  /** [start, width] */
+  ground: [number, number][];
+  /** [start, rows above ground, width, options] */
+  platforms: [number, number, number, PlatformOptions?][];
+  enemies: { tile: number; above: number; type: "walker" | "flyer" | "hopper"; dist?: number }[];
+  /** [tile, rows above ground] */
+  coins: [number, number][];
+  /** [start, width] */
+  spikes?: [number, number][];
+  springs?: number[];
+}
 
-// All available level chunks, sorted by difficulty
 const CHUNKS: ChunkDef[] = [
   // ═══════════════════════════════════════════════════
   // EASY — Difficulty 1+ (appear in all levels)
@@ -136,7 +126,7 @@ const CHUNKS: ChunkDef[] = [
     ground: [[0, 10]],
     platforms: [[3, 2, 4]],
     enemies: [
-      { tile: 6, above: 1, type: "patrol", dist: 2 },
+      { tile: 6, above: 1, type: "walker", dist: 2 },
     ],
     coins: [
       [4, 3],
@@ -200,7 +190,7 @@ const CHUNKS: ChunkDef[] = [
       [3, 1, 2], // slightly above ground
       [6, 1, 2],
     ],
-    enemies: [{ tile: 5, above: 4, type: "flying" }],
+    enemies: [{ tile: 5, above: 4, type: "flyer" }],
     coins: [
       [4, 2],
       [7, 2],
@@ -216,8 +206,8 @@ const CHUNKS: ChunkDef[] = [
     ground: [[0, 10]],
     platforms: [[2, 3, 6]],
     enemies: [
-      { tile: 4, above: 1, type: "patrol", dist: 3 },
-      { tile: 7, above: 1, type: "patrol", dist: 2 },
+      { tile: 4, above: 1, type: "walker", dist: 3 },
+      { tile: 7, above: 1, type: "walker", dist: 2 },
     ],
     coins: [
       [4, 4],
@@ -342,8 +332,8 @@ const CHUNKS: ChunkDef[] = [
       [9, 1, 2],
     ],
     enemies: [
-      { tile: 5, above: 4, type: "flying" },
-      { tile: 8, above: 4, type: "flying" },
+      { tile: 5, above: 4, type: "flyer" },
+      { tile: 8, above: 4, type: "flyer" },
     ],
     coins: [
       [4, 2],
@@ -364,9 +354,9 @@ const CHUNKS: ChunkDef[] = [
       [8, 3, 4],
     ],
     enemies: [
-      { tile: 3, above: 1, type: "patrol", dist: 4 },
-      { tile: 7, above: 1, type: "patrol", dist: 3 },
-      { tile: 11, above: 1, type: "patrol", dist: 3 },
+      { tile: 3, above: 1, type: "walker", dist: 4 },
+      { tile: 7, above: 1, type: "walker", dist: 3 },
+      { tile: 11, above: 1, type: "walker", dist: 3 },
     ],
     coins: [
       [3, 4],
@@ -390,7 +380,7 @@ const CHUNKS: ChunkDef[] = [
       [5, 4, 3],
       [8, 2, 3],
     ],
-    enemies: [{ tile: 6, above: 5, type: "patrol", dist: 2 }],
+    enemies: [{ tile: 6, above: 5, type: "walker", dist: 2 }],
     coins: [
       [3, 3],
       [6, 5],
@@ -413,7 +403,7 @@ const CHUNKS: ChunkDef[] = [
       [11, 1, 2], // bridge second gap
     ],
     enemies: [
-      { tile: 7, above: 1, type: "patrol", dist: 3 },
+      { tile: 7, above: 1, type: "walker", dist: 3 },
     ],
     coins: [
       [5, 2],
@@ -441,9 +431,9 @@ const CHUNKS: ChunkDef[] = [
     ],
     platforms: [],
     enemies: [
-      { tile: 5, above: 1, type: "patrol", dist: 1 },
-      { tile: 9, above: 1, type: "patrol", dist: 1 },
-      { tile: 13, above: 1, type: "patrol", dist: 1 },
+      { tile: 5, above: 1, type: "walker", dist: 1 },
+      { tile: 9, above: 1, type: "walker", dist: 1 },
+      { tile: 13, above: 1, type: "walker", dist: 1 },
     ],
     coins: [
       [3, 2],
@@ -465,10 +455,10 @@ const CHUNKS: ChunkDef[] = [
       [8, 2, 2],
     ],
     enemies: [
-      { tile: 3, above: 3, type: "patrol", dist: 1 },
-      { tile: 6, above: 4, type: "patrol", dist: 1 },
-      { tile: 9, above: 3, type: "patrol", dist: 1 },
-      { tile: 6, above: 6, type: "flying" },
+      { tile: 3, above: 3, type: "walker", dist: 1 },
+      { tile: 6, above: 4, type: "walker", dist: 1 },
+      { tile: 9, above: 3, type: "walker", dist: 1 },
+      { tile: 6, above: 6, type: "flyer" },
     ],
     coins: [
       [3, 4],
@@ -492,8 +482,8 @@ const CHUNKS: ChunkDef[] = [
       [10, 1, 1],
     ],
     enemies: [
-      { tile: 6, above: 4, type: "flying" },
-      { tile: 9, above: 3, type: "flying" },
+      { tile: 6, above: 4, type: "flyer" },
+      { tile: 9, above: 3, type: "flyer" },
     ],
     coins: [
       [4, 2],
@@ -513,12 +503,12 @@ const CHUNKS: ChunkDef[] = [
       [9, 3, 3],
     ],
     enemies: [
-      { tile: 2, above: 1, type: "patrol", dist: 2 },
-      { tile: 6, above: 1, type: "patrol", dist: 2 },
-      { tile: 10, above: 1, type: "patrol", dist: 2 },
-      { tile: 13, above: 1, type: "patrol", dist: 2 },
-      { tile: 5, above: 5, type: "flying" },
-      { tile: 11, above: 5, type: "flying" },
+      { tile: 2, above: 1, type: "walker", dist: 2 },
+      { tile: 6, above: 1, type: "walker", dist: 2 },
+      { tile: 10, above: 1, type: "walker", dist: 2 },
+      { tile: 13, above: 1, type: "walker", dist: 2 },
+      { tile: 5, above: 5, type: "flyer" },
+      { tile: 11, above: 5, type: "flyer" },
     ],
     coins: [
       [4, 4],
@@ -543,8 +533,8 @@ const CHUNKS: ChunkDef[] = [
       [9, 1, 2],
     ],
     enemies: [
-      { tile: 4, above: 4, type: "flying" },
-      { tile: 7, above: 3, type: "flying" },
+      { tile: 4, above: 4, type: "flyer" },
+      { tile: 7, above: 3, type: "flyer" },
     ],
     coins: [
       [4, 4],
@@ -552,318 +542,535 @@ const CHUNKS: ChunkDef[] = [
       [10, 2],
     ],
   },
+
+  // ═══════════════════════════════════════════════════
+  // SET PIECES — spikes, springs, and platforms that move or fall
+  // ═══════════════════════════════════════════════════
+
+  // Spring up to a high shelf of treasure
+  {
+    name: "spring_shelf",
+    width: 12,
+    minDiff: 1,
+    role: "platforming",
+    ground: [[0, 12]],
+    platforms: [[6, 5, 5]],
+    springs: [3],
+    enemies: [],
+    coins: [
+      [3, 4],
+      [3, 6],
+      [7, 6],
+      [8, 6],
+      [9, 6],
+    ],
+  },
+
+  // One strip of spikes with a ledge over the top
+  {
+    name: "spike_intro",
+    width: 10,
+    minDiff: 1,
+    role: "platforming",
+    ground: [[0, 10]],
+    platforms: [[3, 2, 4]],
+    spikes: [[4, 2]],
+    enemies: [],
+    coins: [
+      [4, 3],
+      [5, 3],
+    ],
+  },
+
+  // A slow ferry over a gap too wide to jump
+  {
+    name: "ferry",
+    width: 16,
+    minDiff: 1,
+    role: "platforming",
+    ground: [
+      [0, 3],
+      [13, 3],
+    ],
+    platforms: [[3, 1, 3, { kind: "moving", dx: 7, ms: 3200 }]],
+    enemies: [],
+    coins: [
+      [5, 3],
+      [8, 3],
+      [11, 3],
+    ],
+  },
+
+  // Keep running — these ledges fall
+  {
+    name: "crumble_run",
+    width: 16,
+    minDiff: 2,
+    role: "platforming",
+    ground: [
+      [0, 2],
+      [14, 2],
+    ],
+    platforms: [
+      [3, 1, 2, { kind: "crumble" }],
+      [6, 2, 2, { kind: "crumble" }],
+      [9, 2, 2, { kind: "crumble" }],
+      [12, 1, 2, { kind: "crumble" }],
+    ],
+    enemies: [],
+    coins: [
+      [3, 2],
+      [6, 3],
+      [9, 3],
+      [12, 2],
+    ],
+  },
+
+  // A lift beside a stack of treasure
+  {
+    name: "lift",
+    width: 12,
+    minDiff: 2,
+    role: "platforming",
+    ground: [[0, 12]],
+    platforms: [
+      [2, 1, 3, { kind: "moving", dy: -4, ms: 2600 }],
+      [6, 5, 4],
+    ],
+    enemies: [{ tile: 8, above: 6, type: "walker", dist: 2 }],
+    coins: [
+      [6, 6],
+      [7, 6],
+      [8, 6],
+      [9, 6],
+    ],
+  },
+
+  // Spikes between two hoppers
+  {
+    name: "hopper_den",
+    width: 14,
+    minDiff: 2,
+    role: "combat",
+    ground: [[0, 14]],
+    platforms: [[5, 2, 4]],
+    spikes: [[6, 2]],
+    enemies: [
+      { tile: 3, above: 1, type: "hopper", dist: 2 },
+      { tile: 11, above: 1, type: "hopper", dist: 2 },
+    ],
+    coins: [
+      [5, 3],
+      [6, 3],
+      [7, 3],
+      [8, 3],
+    ],
+  },
+
+  // Spike garden — short hops between safe spots
+  {
+    name: "spike_garden",
+    width: 16,
+    minDiff: 3,
+    role: "platforming",
+    ground: [[0, 16]],
+    platforms: [],
+    spikes: [
+      [3, 2],
+      [7, 2],
+      [11, 2],
+    ],
+    enemies: [{ tile: 9, above: 4, type: "flyer" }],
+    coins: [
+      [3, 3],
+      [7, 3],
+      [11, 3],
+    ],
+  },
+
+  // Two ferries passing each other
+  {
+    name: "double_ferry",
+    width: 20,
+    minDiff: 3,
+    role: "platforming",
+    ground: [
+      [0, 2],
+      [18, 2],
+    ],
+    platforms: [
+      [2, 1, 3, { kind: "moving", dx: 5, ms: 2200 }],
+      [15, 2, 3, { kind: "moving", dx: -5, ms: 2200 }],
+    ],
+    enemies: [{ tile: 9, above: 5, type: "flyer" }],
+    coins: [
+      [6, 3],
+      [9, 4],
+      [13, 4],
+    ],
+  },
 ];
 
-// ---------------------------------------------------------------------------
+const TILE = 64;
+/** Row of the ground's surface. */
+const GROUND_ROW = 14;
+/** Rows below the lowest ground, deep enough to show what fills the pits. */
+const ROWS = 17;
+/** The highest that ground can rise above the lowest ground. */
+const MAX_LIFT = 3;
+/** Rows between the ground and the bottom of a block. Low enough to bump with a plain jump. */
+const BLOCK_ROW = 4;
+const LEDGE_HEIGHT = 28;
+
+const BOSS_BY_CHAPTER: BossType[] = ["charger", "orbiter", "overlord"];
+const ARENA_WIDTH: Record<BossType, number> = { charger: 20, orbiter: 20, overlord: 22 };
+/** Ledges in each arena: [start, rows above ground, width]. */
+const ARENA_LEDGES: Record<BossType, [number, number, number][]> = {
+  charger: [
+    [4, 3, 3],
+    [13, 3, 3],
+  ],
+  orbiter: [
+    [2, 2, 4],
+    [14, 2, 4],
+    [8, 4, 4],
+  ],
+  overlord: [
+    [2, 3, 4],
+    [16, 3, 4],
+    [8, 5, 6],
+  ],
+};
+
+/** [start, width, rows above the lowest ground] */
+type Ground = [number, number, number];
+
+const rowY = (above: number) => (GROUND_ROW - above) * TILE;
+/** The floor line for something standing in the row that is `above` rows up. */
+const standY = (above: number) => (GROUND_ROW - above + 1) * TILE;
+const centerOf = (tile: number, above: number): Point => ({
+  x: (tile + 0.5) * TILE,
+  y: rowY(above) + TILE / 2,
+});
 
 export class LevelGenerator {
-  private static readonly TILE = 64;
-  private static readonly GROUND_ROW = G;
-  private static readonly ROWS = 12;
+  static readonly CHUNK_NAMES = CHUNKS.map((c) => c.name);
 
-  /** Get the ground Y position in pixels for a given level */
-  static GROUND_Y(level: LevelData): number {
-    return this.GROUND_ROW * level.tileSize;
+  static generate(levelIndex: number, seed: number, style: Pick<Feel, "extraChunks" | "favor"> = FEEL.classic): LevelData {
+    const difficulty = Math.min(levelIndex + 1, 3);
+    const random = seededRandom(seed + levelIndex * 7919);
+    const level = this.emptyLevel(levelIndex);
+    const grounds: Ground[] = [];
+    let lift = 0;
+
+    // A safe stretch to get used to the controls.
+    grounds.push([0, 8, 0]);
+    level.collectibles.push(centerOf(5, 1), centerOf(6, 1));
+    let x = 8;
+
+    const chunks = this.pickChunks(difficulty, random, style);
+    const third = Math.round(chunks.length / 3);
+    const signSpots = new Set([0, third + 1, third * 2 + 1]);
+    chunks.forEach((chunk, i) => {
+      const goal = this.pickLift(lift, random);
+      x = this.changeHeight(level, grounds, x, lift, goal, random);
+      lift = goal;
+      if (i === third || i === third * 2) {
+        x = this.addCheckpoint(level, grounds, x, lift);
+      }
+      if (signSpots.has(i)) x = this.addSign(level, grounds, x, lift);
+      this.placeChunk(level, grounds, chunk, x, lift, difficulty, random);
+      this.addBlocks(level, chunk, x, lift, random);
+
+      const highest = Math.max(0, ...chunk.platforms.filter((p) => !p[3]).map((p) => p[1]));
+      const overhead = chunk.platforms.find((p) => !p[3] && p[1] === highest);
+      const spot = overhead
+        ? centerOf(x + overhead[0] + overhead[2] / 2 - 0.5, highest + 1 + lift)
+        : centerOf(x + chunk.width / 2 - 0.5, 2 + lift);
+      if (i === Math.floor(chunks.length / 2)) level.pickups.push({ ...spot, kind: "star" });
+      if (i === 1 || i === third * 2 + 1) level.pickups.push({ ...spot, kind: "weapon" });
+      if (i === third + 1) level.pickups.push({ ...spot, kind: "heart" });
+      x += chunk.width;
+    });
+
+    // Rest, refill, and a checkpoint right before the boss, back on low ground.
+    x = this.changeHeight(level, grounds, x, lift, 0, random);
+    this.fillBlocks(level);
+    x = this.addCheckpoint(level, grounds, x, 0);
+    level.pickups.push({ ...centerOf(x, 1), kind: "heart" });
+    grounds.push([x, 5, 0]);
+    x += 5;
+
+    const boss = BOSS_BY_CHAPTER[Math.min(levelIndex, 2)];
+    const arenaWidth = ARENA_WIDTH[boss];
+    grounds.push([x, arenaWidth, 0]);
+    const ledges = ARENA_LEDGES[boss];
+    for (const [start, above, width] of ledges) {
+      level.platforms.push(this.ledge(x + start, above, width));
+    }
+    level.arena = {
+      left: x * TILE,
+      right: (x + arenaWidth) * TILE,
+      floorY: rowY(0),
+      boss,
+      perches: ledges.map(([start, above, width]) => ({
+        x: (x + start + width / 2) * TILE,
+        y: rowY(above),
+      })),
+    };
+    x += arenaWidth;
+
+    grounds.push([x, 9, 0]);
+    x += 9;
+    level.exit = { x: (x - 4) * TILE, y: rowY(0) };
+    level.width = x * TILE;
+    level.platforms.push(...this.joinGround(grounds));
+    return level;
   }
 
-  static generate(levelIndex: number): LevelData {
-    const difficulty = Math.min(levelIndex + 1, 3); // 1, 2, 3
-    const ts = this.TILE;
+  private static emptyLevel(chapterIndex: number): LevelData {
+    return {
+      width: 0,
+      height: ROWS * TILE,
+      tileSize: TILE,
+      platforms: [],
+      slopes: [],
+      blocks: [],
+      signs: [],
+      crystals: [],
+      liquidY: rowY(-1.5),
+      enemies: [],
+      hazards: [],
+      springs: [],
+      collectibles: [],
+      pickups: [],
+      checkpoints: [],
+      playerStart: { x: 2.5 * TILE, y: rowY(0) },
+      exit: { x: 0, y: 0 },
+      arena: { left: 0, right: 0, floorY: 0, boss: "charger", perches: [] },
+      chapterIndex,
+    };
+  }
 
-    const platforms: PlatformData[] = [];
-    const enemies: EnemyPlacement[] = [];
-    const collectibles: CollectiblePlacement[] = [];
-    const powerUps: PowerUpPlacement[] = [];
-
-    // Number of middle chunks scales with difficulty
-    const chunkCount = 6 + difficulty * 3; // 9, 12, 15
-
-    // ── Intro: safe flat ground ──
-    let curX = 0;
-    this.addGround(platforms, curX, 8, ts);
-    curX += 8;
-
-    // ── Middle: paced chunks from the pool ──
+  /** Picks chunks with no repeats close together, and a rest after every three hard ones. */
+  private static pickChunks(
+    difficulty: number,
+    random: Random,
+    { extraChunks, favor }: Pick<Feel, "extraChunks" | "favor">,
+  ): ChunkDef[] {
     const pool = CHUNKS.filter((c) => c.minDiff <= difficulty);
     const breathers = pool.filter((c) => c.role === "breather");
     const challenges = pool.filter((c) => c.role !== "breather");
-    let lastChunkName = "";
+    const count = 7 + difficulty * 2 + extraChunks;
+
+    const picked: ChunkDef[] = [];
     let sinceBreather = 0;
-
-    // Track positions for power-up/weapon placement
-    const midChunk = Math.floor(chunkCount / 2);
-    const quarterChunk = Math.floor(chunkCount / 4);
-    const threeQuarterChunk = Math.floor(chunkCount * 3 / 4);
-
-    for (let i = 0; i < chunkCount; i++) {
-      // Insert breather every 3-4 challenge chunks for good pacing
-      const needsBreather = sinceBreather >= 3 && breathers.length > 0;
-
-      let chunk: ChunkDef;
-      let tries = 0;
-      const sourcePool = needsBreather ? breathers : challenges.length > 0 ? challenges : pool;
-
-      do {
-        chunk = sourcePool[Math.floor(Math.random() * sourcePool.length)];
-        tries++;
-      } while (chunk.name === lastChunkName && tries < 5);
-      lastChunkName = chunk.name;
-
-      if (chunk.role === "breather") {
-        sinceBreather = 0;
-      } else {
-        sinceBreather++;
-      }
-
-      this.buildChunk(chunk, curX, ts, difficulty, platforms, enemies, collectibles);
-
-      // Place star power-up at midpoint
-      if (i === midChunk) {
-        let puY = (this.GROUND_ROW - 3) * ts;
-        if (chunk.platforms.length > 0) {
-          const highest = chunk.platforms.reduce((max, p) => p[1] > max[1] ? p : max, chunk.platforms[0]);
-          puY = (this.GROUND_ROW - highest[1] - 1) * ts;
-        }
-        const puX = (curX + Math.floor(chunk.width / 2)) * ts;
-        powerUps.push({ x: puX, y: puY, type: "star" });
-      }
-
-      // Place weapon pickups at 1/4 and 3/4 through the level
-      if (i === quarterChunk || i === threeQuarterChunk) {
-        const wpX = (curX + Math.floor(chunk.width / 2)) * ts;
-        const wpY = (this.GROUND_ROW - 2) * ts;
-        powerUps.push({ x: wpX, y: wpY, type: "weapon" });
-      }
-
-      curX += chunk.width;
+    while (picked.length < count) {
+      const rest = sinceBreather >= 3;
+      const recent = picked.slice(-5);
+      const source = rest ? breathers : challenges;
+      const fresh = source.filter((c) => !recent.includes(c));
+      const options = fresh.length > 0 ? fresh : source;
+      // Chunks new to this chapter count twice, so each chapter feels different.
+      const weighted = [...options, ...options.filter((c) => c.minDiff === difficulty), ...options.filter((c) => favor && c.role === favor)];
+      picked.push(weighted[Math.floor(random() * weighted.length)]);
+      sinceBreather = rest ? 0 : sinceBreather + 1;
     }
-
-    // ── Boss arena at the end of each level ──
-    const bossTypes: BossType[] = ["charger", "orbiter", "overlord"];
-    const bossType = bossTypes[Math.min(levelIndex, 2)];
-    const arenaStart = curX;
-
-    // Build a boss arena appropriate for the boss type
-    const arenaWidth = this.buildBossArena(bossType, curX, ts, platforms);
-    curX += arenaWidth;
-
-    const boss: BossPlacement = {
-      x: (arenaStart + Math.floor(arenaWidth / 2)) * ts,
-      y: (this.GROUND_ROW - 2) * ts,
-      type: bossType,
-    };
-
-    // ── Exit: flat ground with portal (after boss arena) ──
-    this.addGround(platforms, curX, 8, ts);
-    const totalWidth = curX + 8;
-
-    return {
-      width: totalWidth,
-      height: this.ROWS,
-      tileSize: ts,
-      platforms,
-      enemies,
-      collectibles,
-      powerUps,
-      playerStart: {
-        x: 3 * ts,
-        y: (this.GROUND_ROW - 1) * ts,
-      },
-      exit: {
-        x: (totalWidth - 3) * ts,
-        y: this.GROUND_ROW * ts,
-      },
-      boss,
-      backgroundKey: `bg-level-${levelIndex}`,
-      chapterIndex: levelIndex,
-    };
+    return picked;
   }
 
-  /** Convert a ChunkDef into world-space platforms/enemies/collectibles */
-  private static buildChunk(
-    chunk: ChunkDef,
-    startX: number,
-    ts: number,
-    difficulty: number,
-    platforms: PlatformData[],
-    enemies: EnemyPlacement[],
-    collectibles: CollectiblePlacement[]
-  ): void {
-    // Ground segments
-    for (const [localX, w] of chunk.ground) {
-      this.addGround(platforms, startX + localX, w, ts);
-    }
-
-    // Floating platforms
-    for (const [localX, aboveGround, w] of chunk.platforms) {
-      platforms.push({
-        x: (startX + localX) * ts,
-        y: (this.GROUND_ROW - aboveGround) * ts,
-        width: w * ts,
-        height: ts,
-        type: "floating",
-      });
-    }
-
-    // Enemies (scale count with difficulty — skip some on easy)
-    for (const e of chunk.enemies) {
-      // On difficulty 1, 70% of enemies spawn; on 2, 85%; on 3, 100%
-      if (Math.random() < 0.55 + difficulty * 0.15) {
-        const worldX = (startX + e.tile) * ts;
-        const worldY = (this.GROUND_ROW - e.above) * ts;
-
-        if (e.type === "patrol") {
-          enemies.push({
-            x: worldX,
-            y: worldY,
-            type: "patrol",
-            patrolDistance: (e.dist ?? 3) * ts,
-          });
-        } else {
-          enemies.push({
-            x: worldX,
-            y: worldY,
-            type: "flying",
-          });
-        }
-      }
-    }
-
-    // Collectibles
-    for (const [localX, aboveGround] of chunk.coins) {
-      collectibles.push({
-        x: (startX + localX) * ts,
-        y: (this.GROUND_ROW - aboveGround) * ts,
-      });
-    }
+  private static addCheckpoint(level: LevelData, grounds: Ground[], x: number, lift: number): number {
+    grounds.push([x, 3, lift]);
+    level.checkpoints.push({ x: (x + 1.5) * TILE, y: rowY(lift) });
+    return x + 3;
   }
 
-  /** Build a boss arena and return its width in tiles */
-  private static buildBossArena(
-    bossType: BossType,
-    startX: number,
-    ts: number,
-    platforms: PlatformData[],
-  ): number {
-    switch (bossType) {
-      case "charger": {
-        // Flat arena with walls — charger bounces between them
-        const arenaW = 20;
-        this.addGround(platforms, startX, arenaW, ts);
-        // Left wall (2 tiles tall)
-        platforms.push({
-          x: startX * ts,
-          y: (this.GROUND_ROW - 2) * ts,
-          width: ts,
-          height: 2 * ts,
-          type: "floating",
-        });
-        // Right wall (2 tiles tall)
-        platforms.push({
-          x: (startX + arenaW - 1) * ts,
-          y: (this.GROUND_ROW - 2) * ts,
-          width: ts,
-          height: 2 * ts,
-          type: "floating",
-        });
-        return arenaW;
-      }
-
-      case "orbiter": {
-        // Open arena with ground and a few low platforms for maneuvering
-        const arenaW = 22;
-        this.addGround(platforms, startX, arenaW, ts);
-        // Left platform
-        platforms.push({
-          x: (startX + 3) * ts,
-          y: (this.GROUND_ROW - 3) * ts,
-          width: 4 * ts,
-          height: ts,
-          type: "floating",
-        });
-        // Right platform
-        platforms.push({
-          x: (startX + 15) * ts,
-          y: (this.GROUND_ROW - 3) * ts,
-          width: 4 * ts,
-          height: ts,
-          type: "floating",
-        });
-        // High center platform (for stomping on orbiter)
-        platforms.push({
-          x: (startX + 9) * ts,
-          y: (this.GROUND_ROW - 6) * ts,
-          width: 4 * ts,
-          height: ts,
-          type: "floating",
-        });
-        return arenaW;
-      }
-
-      case "overlord": {
-        // Multi-level arena with platforms for overlord to jump between
-        const arenaW = 24;
-        this.addGround(platforms, startX, arenaW, ts);
-        // Left low platform
-        platforms.push({
-          x: (startX + 3) * ts,
-          y: (this.GROUND_ROW - 3) * ts,
-          width: 4 * ts,
-          height: ts,
-          type: "floating",
-        });
-        // Right low platform
-        platforms.push({
-          x: (startX + 17) * ts,
-          y: (this.GROUND_ROW - 3) * ts,
-          width: 4 * ts,
-          height: ts,
-          type: "floating",
-        });
-        // Center high platform
-        platforms.push({
-          x: (startX + 9) * ts,
-          y: (this.GROUND_ROW - 5) * ts,
-          width: 6 * ts,
-          height: ts,
-          type: "floating",
-        });
-        // Extra flanking platforms at mid height
-        platforms.push({
-          x: (startX + 5) * ts,
-          y: (this.GROUND_ROW - 5) * ts,
-          width: 3 * ts,
-          height: ts,
-          type: "floating",
-        });
-        platforms.push({
-          x: (startX + 16) * ts,
-          y: (this.GROUND_ROW - 5) * ts,
-          width: 3 * ts,
-          height: ts,
-          type: "floating",
-        });
-        return arenaW;
-      }
-
-      default:
-        return 16;
-    }
-  }
-
-  /** Add a ground-level platform segment */
-  private static addGround(
-    platforms: PlatformData[],
-    startTile: number,
-    widthTiles: number,
-    ts: number
-  ): void {
-    platforms.push({
-      x: startTile * ts,
-      y: this.GROUND_ROW * ts,
-      width: widthTiles * ts,
-      height: ts,
-      type: "ground",
+  private static addSign(level: LevelData, grounds: Ground[], x: number, lift: number): number {
+    grounds.push([x, 8, lift]);
+    level.signs.push({ x: (x + 1.5) * TILE, y: rowY(lift) });
+    level.crystals.push(centerOf(x + 7, 1.6 + lift));
+    // Blocks beside every sign, so each level has power-ups whatever chunks it drew.
+    (["brick", "prize", "brick"] as const).forEach((kind, i) => {
+      level.blocks.push({ x: (x + 3 + i) * TILE, y: rowY(lift + BLOCK_ROW), kind, prize: null });
     });
+    return x + 8;
+  }
+
+  /** Stays level now and then, so hills have flat stretches between them. */
+  private static pickLift(from: number, random: Random): number {
+    if (random() < 0.3) return from;
+    const options = [-2, -1, 1, 2].map((d) => from + d).filter((l) => l >= 0 && l <= MAX_LIFT);
+    return options[Math.floor(random() * options.length)];
+  }
+
+  /** Joins two heights with a hillside, or sometimes a cliff that's an easy jump. */
+  private static changeHeight(
+    level: LevelData,
+    grounds: Ground[],
+    x: number,
+    from: number,
+    to: number,
+    random: Random,
+  ): number {
+    if (from === to) return x;
+    // Flat ground on both sides keeps enemies and spikes away from the change.
+    grounds.push([x, 1, from]);
+    x += 1;
+    if (random() < 0.75) {
+      const width = Math.abs(to - from) * 2;
+      level.slopes.push({ x: x * TILE, width: width * TILE, leftY: rowY(from), rightY: rowY(to) });
+      x += width;
+    }
+    grounds.push([x, 2, to]);
+    return x + 2;
+  }
+
+  /** Hangs a row of blocks over open, flat ground, if this chunk has any. */
+  private static addBlocks(level: LevelData, chunk: ChunkDef, x: number, lift: number, random: Random): void {
+    const flat = (tile: number) => chunk.ground.some(([s, w]) => tile >= s && tile < s + w);
+    const busy = (tile: number) =>
+      chunk.platforms.some(([s, , w, o]) => {
+        const reach = Math.abs(o?.dx ?? 0);
+        return tile >= s - reach - 1 && tile <= s + w + reach;
+      }) ||
+      (chunk.spikes ?? []).some(([s, w]) => tile >= s - 1 && tile <= s + w) ||
+      (chunk.springs ?? []).some((s) => Math.abs(s - tile) <= 2) ||
+      chunk.coins.some(([t, above]) => t === tile && above >= BLOCK_ROW - 1);
+    const open: number[] = [];
+    for (let t = 1; t + 3 < chunk.width; t++) {
+      if ([-1, 0, 1, 2, 3].every((d) => flat(t + d) && !busy(t + d))) open.push(t);
+    }
+    if (open.length === 0) return;
+    const start = open[Math.floor(random() * open.length)];
+    const row = random() < 0.5 ? (["brick", "prize", "brick"] as const) : (["prize", "brick", "prize"] as const);
+    row.forEach((kind, i) => {
+      level.blocks.push({ x: (x + start + i) * TILE, y: rowY(lift + BLOCK_ROW), kind, prize: null });
+    });
+  }
+
+  /** Decides what's in the blocks once they're all placed, so every level gets each power-up it has room for. */
+  private static fillBlocks(level: LevelData): void {
+    const prizes = level.blocks.filter((b) => b.kind === "prize");
+    prizes.forEach((b) => (b.prize = "coin"));
+    const at = (share: number, prize: "grow" | "power" | "weapon") => {
+      const free = prizes.slice(Math.floor(prizes.length * share)).find((b) => b.prize === "coin");
+      if (free) free.prize = prize;
+    };
+    at(0, "grow");
+    at(0.3, "power");
+    at(0.6, "grow");
+    at(0.8, "weapon");
+  }
+
+  private static placeChunk(
+    level: LevelData,
+    grounds: Ground[],
+    chunk: ChunkDef,
+    x: number,
+    lift: number,
+    difficulty: number,
+    random: Random,
+  ): void {
+    for (const [start, width] of chunk.ground) grounds.push([x + start, width, lift]);
+    for (const [start, above, width, options] of chunk.platforms) {
+      const ledge = this.ledge(x + start, above + lift, width, options);
+      const standsOnGround = chunk.ground.some(([s, w]) => start >= s && start + width <= s + w);
+      if (ledge.kind === "ledge" && standsOnGround && above <= 4 && width >= 3) ledge.hillTo = rowY(lift);
+      level.platforms.push(ledge);
+    }
+    for (const [start, width] of chunk.spikes ?? []) {
+      const hazard: HazardPlacement = { x: (x + start) * TILE, y: rowY(lift), width: width * TILE };
+      level.hazards.push(hazard);
+    }
+    for (const tile of chunk.springs ?? []) {
+      level.springs.push({ x: (x + tile + 0.5) * TILE, y: rowY(lift) });
+    }
+    for (const [tile, above] of chunk.coins) level.collectibles.push(centerOf(x + tile, above + lift));
+
+    for (const e of chunk.enemies) {
+      if (random() > 0.6 + difficulty * 0.15) continue;
+      level.enemies.push(this.placeEnemy(chunk, e, x, lift, difficulty, random));
+    }
+  }
+
+  private static placeEnemy(
+    chunk: ChunkDef,
+    e: ChunkDef["enemies"][number],
+    x: number,
+    lift: number,
+    difficulty: number,
+    random: Random,
+  ): EnemyPlacement {
+    const at = (x + e.tile + 0.5) * TILE;
+    if (e.type === "flyer") {
+      return { x: at, y: rowY(e.above + lift) + TILE / 2, kind: "flyer", minX: at - 2 * TILE, maxX: at + 2 * TILE };
+    }
+    // Keep it on whatever it stands on, and out of any spikes.
+    const surfaces: [number, number][] =
+      e.above === 1
+        ? this.joinTiles(chunk.ground)
+        : chunk.platforms.filter((p) => p[1] === e.above - 1).map((p) => [p[0], p[2]]);
+    const [start, width] = surfaces.find(([s, w]) => e.tile >= s && e.tile < s + w) ?? [e.tile, 1];
+    let min = Math.max(start, e.tile - (e.dist ?? 3));
+    let max = Math.min(start + width, e.tile + 1 + (e.dist ?? 3));
+    if (e.above === 1) {
+      for (const [s, w] of chunk.spikes ?? []) {
+        if (s + w <= e.tile) min = Math.max(min, s + w);
+        if (s > e.tile) max = Math.min(max, s);
+      }
+    }
+    const hops = e.type === "hopper" || (difficulty === 3 && random() < 0.5);
+    return {
+      x: at,
+      y: standY(e.above + lift),
+      kind: hops ? "hopper" : "walker",
+      minX: (x + min) * TILE,
+      maxX: (x + max) * TILE,
+    };
+  }
+
+  private static ledge(x: number, above: number, width: number, options?: PlatformOptions): PlatformData {
+    return {
+      x: x * TILE,
+      y: rowY(above),
+      width: width * TILE,
+      height: LEDGE_HEIGHT,
+      kind: options?.kind ?? "ledge",
+      ...(options?.kind === "moving" && {
+        move: {
+          dx: (options.dx ?? 0) * TILE,
+          dy: (options.dy ?? 0) * TILE,
+          ms: options.ms ?? 2500,
+        },
+      }),
+    };
+  }
+
+  private static joinTiles(spans: [number, number][]): [number, number][] {
+    const joined: [number, number][] = [];
+    for (const [start, width] of [...spans].sort((a, b) => a[0] - b[0])) {
+      const last = joined[joined.length - 1];
+      if (last && start <= last[0] + last[1]) {
+        last[1] = Math.max(last[1], start + width - last[0]);
+      } else {
+        joined.push([start, width]);
+      }
+    }
+    return joined;
+  }
+
+  /** Merges touching ground so the player never catches on a seam. */
+  private static joinGround(grounds: Ground[]): PlatformData[] {
+    return Array.from({ length: MAX_LIFT + 1 }, (_, lift) =>
+      this.joinTiles(grounds.filter((g) => g[2] === lift).map(([start, width]) => [start, width])).map(
+        ([start, width]) => ({
+          x: start * TILE,
+          y: rowY(lift),
+          width: width * TILE,
+          height: (ROWS - GROUND_ROW + lift) * TILE,
+          kind: "ground" as const,
+        }),
+      ),
+    ).flat();
   }
 }

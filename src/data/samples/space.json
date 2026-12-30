@@ -1,0 +1,175 @@
+{
+  "themeId": "space",
+  "entries": {
+    "heroName": "Captain Waffles",
+    "villainName": "Queen Entropy",
+    "heroWeapon": "Photon Blaster",
+    "sidekick": "Tiny Rocket Cat",
+    "planet": "Crystalia",
+    "collectible": "Moon Gems",
+    "heroAdj": "Clever",
+    "villainAdj": "Sneaky",
+    "obstacle": "Gravity Well",
+    "victoryAction": "moonwalking",
+    "superpower": "Upside-Down Day"
+  },
+  "story": {
+    "title": "Crystalia Moon Run",
+    "epilogue": "With the Moon Gems returned, Crystalia shines brighter than ever. Queen Entropy agrees to keep her sneaky schemes to harmless puzzles. Captain Waffles and Tiny Rocket Cat ride home beneath a sky full of crystal stars. The captain celebrates by moonwalking across the ship's polished deck.",
+    "chapters": [
+      {
+        "chapterNumber": 1,
+        "title": "Welcome to Crystalia",
+        "narrative": "Clever Captain Waffles lands on Crystalia, where the hills shine like polished candy. Moon Gems sparkle along the friendly paths. Tiny Rocket Cat bounds beside the captain and helps them leap higher than any moonbug. But Queen Entropy has sent a sneaky servant to snatch the gems. Captain Waffles raises the Photon Blaster and sets off.",
+        "objective": "Collect the Moon Gems and stop the gem-snatching servant.",
+        "levelDescription": "A bright crystal meadow at midday, with turquoise grass, pink clouds, sunlit sapphire cliffs, and a winding path past a glittering fountain.",
+        "enemyDescription": "A round, waddling crystal beetle with mint-green plates and one tiny golden boot.",
+        "bossName": "Duke Glint",
+        "bossDescription": "A tall, pear-shaped crystal automaton in a violet cape and a silver crown shaped like a crescent.",
+        "bossTaunt": "My cape has its own moonlight!"
+      },
+      {
+        "chapterNumber": 2,
+        "title": "The Gravity Well",
+        "narrative": "The trail leads Captain Waffles to a stranger stretch of Crystalia, where a Gravity Well tugs at every loose pebble. The captain's boots drift sideways, and Moon Gems spiral overhead. Tiny Rocket Cat gives a mighty little boost, helping the captain leap between floating ledges. Queen Entropy's flying servant guards the way, hoping the strange pull will do its work.",
+        "objective": "Cross the Gravity Well and reach the floating Moon Gems.",
+        "levelDescription": "A dusk-lit field of floating violet rocks, with a deep indigo sky, silver rings, and distant crystal spires tilted around a dark central whirl.",
+        "enemyDescription": "A fluttering, teardrop-shaped space moth with lemon-yellow wings and one antenna curled like a question mark.",
+        "bossName": "Baron Vortex",
+        "bossDescription": "A spinning, barrel-shaped machine in teal armor, with a striped scarf and a glass dome full of swirling stars.",
+        "bossTaunt": "I meant to spin like this!"
+      },
+      {
+        "chapterNumber": 3,
+        "title": "Entropy's Hideout",
+        "narrative": "Beyond the floating ledges, Captain Waffles finds Queen Entropy's lair tucked inside a hollow moon. The halls are dark, and every doorway seems to lead somewhere unexpected. Tiny Rocket Cat helps the captain spring onto high platforms as hopping guards patrol below. At the heart of the hideout, Queen Entropy waits beside a glittering pile of stolen Moon Gems.",
+        "objective": "Reach Queen Entropy and recover the stolen Moon Gems.",
+        "levelDescription": "A shadowy moon cavern with black stone arches, emerald lamps, copper gears, and a broad throne platform beneath a star-filled skylight.",
+        "enemyDescription": "A springy, cube-shaped cave hopper with lavender fur and one shiny button on its belly.",
+        "bossName": "Queen Entropy",
+        "bossDescription": "A slender, crescent-shaped queen in a midnight-blue gown, a crooked silver crown, and a cape patterned with tiny clocks.",
+        "bossTaunt": "My plan was almost perfectly messy!"
+      }
+    ],
+    "design": {
+      "weaponStyle": "shoot",
+      "weaponColor": "#67eaff",
+      "growName": "Comet Biscuit",
+      "chapters": [
+        {
+          "twist": "none",
+          "weather": "sparkles",
+          "liquidName": "star syrup",
+          "liquidColor": "#ff91d0",
+          "enemyName": "Boot Beetles",
+          "signs": [
+            "Welcome to Crystalia. Mind the sparkle.",
+            "Moon Gems: shiny, round, and not snacks.",
+            "Crystal gate ahead. Duke Glint polishes it hourly."
+          ],
+          "bossQuips": [
+            "That was a bright idea!",
+            "My crown feels wobbly!"
+          ],
+          "power": {
+            "id": "gravity_flip",
+            "name": "Upside-Down Day",
+            "look": "two chunky glowing arrows, violet pointing up and cyan pointing down"
+          }
+        },
+        {
+          "twist": "low_gravity",
+          "weather": "bubbles",
+          "liquidName": "Gravity Well",
+          "liquidColor": "#563b9c",
+          "enemyName": "Moth Muppets",
+          "signs": [
+            "Gravity Well: the floor takes long breaks.",
+            "Float calmly. Panic uses extra fuel.",
+            "Baron Vortex ahead. Please keep arms inside the spin."
+          ],
+          "bossQuips": [
+            "I'm orbiting my own opinion!",
+            "That spin was not on purpose!"
+          ],
+          "power": {
+            "id": "fetch",
+            "name": "Rocket Cat Fetch",
+            "look": "a small orange comet with a cat-shaped flame tail"
+          }
+        },
+        {
+          "twist": "dark",
+          "weather": "embers",
+          "liquidName": "moon puddles",
+          "liquidColor": "#273149",
+          "enemyName": "Button Bouncers",
+          "signs": [
+            "Queen Entropy's lair: clocks may be late.",
+            "The exit is somewhere. Very sneaky.",
+            "The Queen is in. The Queen is always in."
+          ],
+          "bossQuips": [
+            "I lost track of my own plan!",
+            "This crown needs a dimmer!"
+          ],
+          "power": {
+            "id": "blink",
+            "name": "Moon Skip",
+            "look": "a glowing pale yellow crescent moon with teal sparks"
+          }
+        }
+      ],
+      "feel": "floaty",
+      "song": {
+        "key": 4,
+        "scale": "lydian",
+        "tempo": 118,
+        "groove": "disco",
+        "lead": "theremin",
+        "chords": [
+          1,
+          2,
+          6,
+          5
+        ],
+        "hookA": [
+          5,
+          0,
+          0,
+          4,
+          5,
+          0,
+          8,
+          0,
+          7,
+          0,
+          0,
+          5,
+          4,
+          0,
+          0,
+          0
+        ],
+        "hookB": [
+          1,
+          0,
+          3,
+          0,
+          5,
+          0,
+          7,
+          0,
+          9,
+          0,
+          8,
+          0,
+          5,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

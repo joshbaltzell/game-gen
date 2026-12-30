@@ -1,367 +1,335 @@
-import Phaser from "phaser";
-import type { TouchControls } from "../systems/TouchControls";
-import { Projectile } from "./Projectile";
-import type { WeaponType } from "@/types/game";
+import type Phaser from "phaser";
+import { Actor } from "./Actor";
+import { FEEL, PLAYER, type Feel } from "../physics";
+import type { Controls } from "../systems/Controls";
+import type { AudioManager } from "../systems/AudioManager";
 
-const WEAPON_TYPES: WeaponType[] = ["fireball", "boomerang", "wave"];
+export const MAX_HEARTS = 3;
+const HURT_MS = 1400;
+const STAR_MS = 8000;
+const STAR_TINTS = [0xffe066, 0xff9ecd, 0x9be7ff, 0xb8ff9b];
 
-/** Derive weapon type from the player's heroWeapon text input */
-export function weaponTypeFromText(text: string): WeaponType {
-  const lower = text.toLowerCase();
-  // Melee-ish words → wave (short range spread)
-  if (/sword|blade|dagger|saber|axe|hammer|mace|glaive|machete|lance|spear/.test(lower)) {
-    return "wave";
+export type JumpKind = "jump" | "boost";
+
+export class Player extends Actor {
+  hearts = MAX_HEARTS;
+  attackMs = 0;
+  starMs = 0;
+  celebrating = false;
+  big = false;
+  canGlide = false;
+  gliding = false;
+  /** Set by the level's twist. 1 is normal grip. */
+  grip = 1;
+  /** Set by the scene while the hero is on a hillside, to lean into it. */
+  lean = 0;
+  // ─── Set by superpowers ───
+  /** Multiplies top speed. */
+  speedScale = 1;
+  /** Jumps in the air beyond the sidekick's boost. */
+  extraHops = 0;
+  /** While set, the hero moves exactly this way and ignores the controls. */
+  move: { vx: number; vy: number } | null = null;
+  /** Turns gravity off, so the power can steer up and down. */
+  floating = false;
+  /** Upside down, falling into the sky. */
+  flipped = false;
+  /** Can't be hurt for this long, and passes through enemies. */
+  guardMs = 0;
+  /** Knocks out enemies by touching them. */
+  rams = false;
+  /** Passes through blocks. */
+  phasing = false;
+  /** Drawn this way instead of the usual animation. */
+  pose: string | null = null;
+  /** Turns the picture around its middle, in degrees. */
+  spin = 0;
+  /** Raises the picture off the ground, for riding. */
+  viewLift = 0;
+  /** Gets the first say when a hit lands. Returning true soaks it up. */
+  absorb: (() => boolean) | null = null;
+  tiny = false;
+  low = false;
+
+  /** Set by the scene when the sidekick gives a mid-air boost. */
+  onJump: (kind: JumpKind) => void = () => {};
+  onLand: (speed: number) => void = () => {};
+
+  private hurtMs = 0;
+  private coyoteMs = 0;
+  private bufferMs = 0;
+  private holdMs = 0;
+  private holding = false;
+  /** Only a jump the player started can be cut short. Springs and stomps always go full height. */
+  private canCut = false;
+  private hopsLeft = 1;
+  private wasOnGround = true;
+  private fallSpeed = 0;
+  private runMs = 0;
+  private landMs = 0;
+  private idleMs = 0;
+  private skidding = false;
+
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    feetY: number,
+    private readonly audio?: AudioManager,
+    readonly feel: Feel = FEEL.classic,
+  ) {
+    super(scene, x, feetY, 30, 58, "hero-idle-0");
+    this.view.setDepth(20);
+    this.body.setDragX(feel.drag);
+    this.body.setMaxVelocity(feel.runSpeed, PLAYER.maxFallSpeed);
+    this.body.setCollideWorldBounds(true);
+    // The world has no floor, so pits work.
+    this.body.world.setBoundsCollision(true, true, false, false);
   }
-  // Ranged words → fireball (straight shot)
-  if (/bow|blaster|pistol|gun|cannon|dart|sling|trident/.test(lower)) {
-    return "fireball";
-  }
-  // Returning/magic words → boomerang
-  if (/boomerang|whip|staff|wand|vine/.test(lower)) {
-    return "boomerang";
-  }
-  // Default
-  return "fireball";
-}
 
-type HeroAnimState = "idle" | "run" | "jump" | "fall" | "turn" | "attack" | "celebrate";
-
-export class Player {
-  public sprite: Phaser.Physics.Arcade.Sprite;
-  public isInvulnerable: boolean = false;
-  public isStarPowered: boolean = false;
-  public weaponType: WeaponType = "fireball";
-  public projectiles: Projectile[] = [];
-  private scene: Phaser.Scene;
-  private moveSpeed: number = 340;
-  private jumpForce: number = -720;
-  private canJump: boolean = true;
-  private jumpHeld: boolean = false;
-  private maxJumpHoldTime: number = 180;
-  private jumpHoldTimer: number = 0;
-  private baseSpeed: number = 340;
-  private starTimer?: Phaser.Time.TimerEvent;
-  private starTintTimer?: Phaser.Time.TimerEvent;
-
-  // Coyote time — brief grace period after leaving a platform
-  private coyoteTime: number = 80; // ms
-  private coyoteTimer: number = 0;
-
-  // Jump buffering — register jump input slightly before landing
-  private jumpBufferTime: number = 100; // ms
-  private jumpBufferTimer: number = 0;
-
-  // Weapon cooldown — varies per weapon type
-  private fireCooldown: number = 0;
-  private readonly cooldownByWeapon: Record<string, number> = {
-    wave: 400,     // melee rhythm
-    fireball: 300, // rapid fire
-    boomerang: 600, // wait for return
-  };
-  private facingRight: boolean = true;
-
-  // Animation state
-  private animState: HeroAnimState = "idle";
-  private attackAnimTimer: number = 0;
-  private celebrating: boolean = false;
-
-  constructor(scene: Phaser.Scene, x: number, y: number) {
-    this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, "hero-idle");
-    this.sprite.setCollideWorldBounds(true);
-    this.sprite.setBounce(0.0);
-    this.sprite.setDragX(2000);
-
-    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    body.setSize(this.sprite.width * 0.7, this.sprite.height * 0.9);
-    body.setMaxVelocityX(this.moveSpeed);
-    body.setMaxVelocityY(1200);
+  get isSafe(): boolean {
+    return this.hurtMs > 0 || this.starMs > 0 || this.guardMs > 0;
   }
 
-  update(controls: TouchControls): void {
-    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    const onGround = body.blocked.down || body.touching.down;
-    const delta = this.scene.game.loop.delta;
+  get hasStar(): boolean {
+    return this.starMs > 0;
+  }
 
-    // ── Asymmetric gravity: fall faster than rise (Mario-like) ──
-    if (!onGround && body.velocity.y > 0) {
-      body.setGravityY(560);
-    } else {
-      body.setGravityY(0);
+  /** Whether a jump in the air is still available. */
+  get boostReady(): boolean {
+    return this.hopsLeft > 0;
+  }
+
+  get topSpeed(): number {
+    return this.feel.runSpeed * this.speedScale * (this.hasStar ? PLAYER.starSpeedFactor : 1);
+  }
+
+  update(controls: Controls, delta: number): void {
+    const body = this.body;
+    const ground = this.onGround && body.velocity.y >= -1;
+
+    if (ground && !this.wasOnGround) {
+      this.squash(1.22, 0.8);
+      this.onLand(this.fallSpeed);
+      if (this.fallSpeed > 420) this.landMs = 110;
+    }
+    this.wasOnGround = ground;
+    this.fallSpeed = body.velocity.y;
+
+    this.tickTimers(delta);
+
+    body.setAllowGravity(!this.move && !this.floating);
+    body.setMaxVelocity(
+      Math.max(this.topSpeed, Math.abs(this.move?.vx ?? 0)),
+      Math.max(PLAYER.maxFallSpeed, Math.abs(this.move?.vy ?? 0)),
+    );
+    if (this.move) {
+      this.gliding = this.skidding = this.holding = false;
+      body.setAccelerationX(0).setGravityY(0);
+      body.setVelocity(this.move.vx, this.move.vy);
+      this.updateLook(ground, Math.abs(body.velocity.x), delta);
+      return;
     }
 
-    // ── Horizontal movement — instant acceleration ──
-    const movingLeft = controls.left;
-    const movingRight = controls.right;
-
-    // Detect turn/skid: pressing opposite direction to velocity
-    const isTurning =
-      onGround &&
-      ((movingLeft && body.velocity.x > 80) ||
-        (movingRight && body.velocity.x < -80));
-
-    if (movingLeft) {
-      body.setAccelerationX(-2200);
-      this.sprite.setFlipX(true);
-      this.facingRight = false;
-    } else if (movingRight) {
-      body.setAccelerationX(2200);
-      this.sprite.setFlipX(false);
-      this.facingRight = true;
+    this.gliding = this.canGlide && !ground && controls.jump && body.velocity.y > 0 && !this.holding && !this.flipped;
+    const falling = !ground && body.velocity.y > 0 && !this.gliding;
+    // Twice the world's pull, upward, leaves the hero falling into the sky as fast as they'd fall to the ground.
+    body.setGravityY(
+      this.flipped ? -2 * body.world.gravity.y : falling ? PLAYER.extraFallGravity * this.feel.gravity : 0,
+    );
+    if (this.gliding && body.velocity.y > PLAYER.glideFallSpeed) body.setVelocityY(PLAYER.glideFallSpeed);
+    if (controls.left !== controls.right) {
+      this.facing = controls.left ? -1 : 1;
+      // Turning is quicker than speeding up, so the hero feels responsive.
+      const turning = Math.sign(body.velocity.x) === -this.facing;
+      this.skidding = turning && Math.abs(body.velocity.x) > 90;
+      const push = ground || this.flipped ? this.feel.acceleration : this.feel.airAcceleration;
+      // Slow starters still need to turn around in good time.
+      const turn = turning ? Math.max(push * 1.8, 4200) : push;
+      body.setAccelerationX(this.facing * turn * this.grip * Math.max(1, this.speedScale));
     } else {
+      this.skidding = false;
       body.setAccelerationX(0);
     }
 
-    // ── Coyote time tracking ──
-    if (onGround) {
-      this.coyoteTimer = this.coyoteTime;
-      this.canJump = true;
-      this.jumpHoldTimer = 0;
-      this.jumpHeld = false;
-    } else {
-      this.coyoteTimer -= delta;
+    if (!this.flipped && !this.floating) this.updateJump(controls, ground, delta);
+    this.updateLook(ground, Math.abs(body.velocity.x), delta);
+  }
+
+  private tickTimers(delta: number): void {
+    this.attackMs -= delta;
+    this.guardMs -= delta;
+    if (this.hurtMs > 0) {
+      this.hurtMs -= delta;
+      this.view.setAlpha(this.hurtMs > 0 && Math.floor(this.hurtMs / 90) % 2 === 0 ? 0.35 : 1);
     }
-
-    // ── Jump buffer ──
-    if (controls.jumpJustPressed) {
-      this.jumpBufferTimer = this.jumpBufferTime;
-    } else {
-      this.jumpBufferTimer -= delta;
-    }
-
-    // ── Jump with coyote time and input buffer ──
-    const canJumpNow = onGround || this.coyoteTimer > 0;
-    const wantsJump = this.jumpBufferTimer > 0;
-
-    if (wantsJump && this.canJump && canJumpNow) {
-      body.setVelocityY(this.jumpForce);
-      try {
-        const audio = this.scene.registry.get("audioManager");
-        if (audio) audio.play("sfx-jump");
-      } catch { /* ignore */ }
-      this.canJump = false;
-      this.jumpHeld = true;
-      this.jumpHoldTimer = 0;
-      this.coyoteTimer = 0;
-      this.jumpBufferTimer = 0;
-    }
-
-    // Hold jump for extra height
-    if (this.jumpHeld && controls.jump) {
-      this.jumpHoldTimer += delta;
-      if (this.jumpHoldTimer < this.maxJumpHoldTime) {
-        body.setVelocityY(this.jumpForce * 0.88);
+    if (this.starMs > 0) {
+      this.starMs -= delta;
+      if (this.starMs > 0) {
+        // Flickers faster near the end as a warning.
+        const step = this.starMs < 2000 ? 60 : 120;
+        this.view.setTint(STAR_TINTS[Math.floor(this.starMs / step) % STAR_TINTS.length]);
       } else {
-        this.jumpHeld = false;
+        this.view.clearTint();
       }
+    }
+  }
+
+  private updateJump(controls: Controls, ground: boolean, delta: number): void {
+    const body = this.body;
+    if (ground) {
+      this.coyoteMs = PLAYER.coyoteMs;
+      this.hopsLeft = 1 + this.extraHops;
     } else {
-      this.jumpHeld = false;
+      this.coyoteMs -= delta;
+    }
+    this.bufferMs = controls.jumpPressed ? PLAYER.jumpBufferMs : this.bufferMs - delta;
+
+    if (this.bufferMs > 0 && this.coyoteMs > 0) {
+      body.setVelocityY(PLAYER.jumpVelocity * this.feel.jump);
+      this.holding = true;
+      this.canCut = true;
+      this.holdMs = 0;
+      this.coyoteMs = 0;
+      this.bufferMs = 0;
+      this.squash(0.82, 1.2);
+      this.audio?.play("sfx-jump");
+      this.onJump("jump");
+      return;
+    }
+    if (controls.jumpPressed && !ground && this.hopsLeft > 0) {
+      body.setVelocityY(PLAYER.doubleJumpVelocity * this.feel.jump);
+      this.hopsLeft--;
+      this.holding = false;
+      this.canCut = false;
+      this.bufferMs = 0;
+      this.squash(0.8, 1.22);
+      this.audio?.play("sfx-jump", 1.35);
+      this.onJump("boost");
+      return;
     }
 
-    // Cut upward velocity when jump released — aggressive for short hops
-    if (!controls.jump && !onGround && body.velocity.y < -50) {
+    if (this.holding && controls.jump && body.velocity.y < 0) {
+      this.holdMs += delta;
+      if (this.holdMs < PLAYER.jumpHoldMs) body.setVelocityY(PLAYER.jumpHoldVelocity * this.feel.jump);
+      else this.holding = false;
+    } else {
+      this.holding = false;
+    }
+    if (this.canCut && !controls.jump && body.velocity.y < -50) {
       body.setVelocityY(body.velocity.y * 0.6);
     }
-
-    // ── Squash and stretch ──
-    if (!onGround) {
-      if (body.velocity.y < -100) {
-        this.sprite.setScale(0.88, 1.12);
-      } else if (body.velocity.y > 100) {
-        this.sprite.setScale(1.12, 0.88);
-      }
-    } else {
-      this.sprite.setScale(1, 1);
-    }
-
-    // ── Weapon fire ──
-    this.fireCooldown -= delta;
-    if (controls.fireJustPressed && this.fireCooldown <= 0) {
-      this.fire();
-      this.fireCooldown = this.cooldownByWeapon[this.weaponType] ?? 350;
-      this.attackAnimTimer = 200; // show attack anim for 200ms
-    }
-
-    // ── Animation state machine ──
-    if (this.attackAnimTimer > 0) {
-      this.attackAnimTimer -= delta;
-    }
-
-    // Stop celebrating if player starts moving
-    if (this.celebrating && (movingLeft || movingRight)) {
-      this.stopCelebrate();
-    }
-
-    if (!this.celebrating) {
-      this.updateAnimState(onGround, movingLeft || movingRight, isTurning, body.velocity.y);
-    }
-
-    // Clean up destroyed projectiles
-    this.projectiles = this.projectiles.filter((p) => p.sprite.active);
+    if (body.velocity.y >= 0) this.canCut = false;
   }
 
-  fire(): Projectile | null {
-    // Limit active projectiles per weapon type
-    const maxActive = this.weaponType === "wave" ? 1 : this.weaponType === "boomerang" ? 1 : 3;
-    if (this.projectiles.length >= maxActive) return null;
+  private updateLook(ground: boolean, speed: number, delta: number): void {
+    this.landMs -= delta;
+    this.idleMs += delta;
+    // Leans into hills, sprints, and glides. Eased, so it never snaps.
+    const forward = ground ? Math.min(1.6, speed / PLAYER.runSpeed) * 4 : this.gliding ? 10 : 0;
+    this.view.angle += (this.lean + forward * this.facing - this.view.angle) * 0.2;
 
-    try {
-      const audio = this.scene.registry.get("audioManager");
-      if (audio) audio.play("sfx-weapon-fire");
-    } catch { /* ignore */ }
-
-    const dir = this.facingRight ? 1 : -1;
-
-    // Position depends on weapon type
-    let spawnX: number;
-    let spawnY: number;
-
-    if (this.weaponType === "wave") {
-      // Blade swing: spawn at player position (follows player)
-      spawnX = this.sprite.x;
-      spawnY = this.sprite.y;
-    } else {
-      // Ranged weapons: spawn offset in front of player
-      spawnX = this.sprite.x + dir * 28;
-      spawnY = this.sprite.y;
-    }
-
-    const proj = new Projectile(
-      this.scene,
-      spawnX,
-      spawnY,
-      dir,
-      this.weaponType,
-      this.sprite,
-    );
-    this.projectiles.push(proj);
-    return proj;
-  }
-
-  cycleWeapon(): void {
-    const idx = WEAPON_TYPES.indexOf(this.weaponType);
-    this.weaponType = WEAPON_TYPES[(idx + 1) % WEAPON_TYPES.length];
-  }
-
-  activateStar(scene: Phaser.Scene): void {
-    this.isStarPowered = true;
-    this.isInvulnerable = true;
-
-    // Speed boost: 1.5x
-    this.moveSpeed = this.baseSpeed * 1.5;
-    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    body.setMaxVelocityX(this.moveSpeed);
-
-    // Rainbow tint cycling every 100ms
-    const tintColors = [0xff0000, 0xff8800, 0xffff00, 0x00ff00, 0x0088ff, 0x8800ff];
-    let tintIndex = 0;
-
-    this.starTintTimer = scene.time.addEvent({
-      delay: 100,
-      loop: true,
-      callback: () => {
-        this.sprite.setTint(tintColors[tintIndex % tintColors.length]);
-        tintIndex++;
-      },
-    });
-
-    // 8-second duration
-    this.starTimer = scene.time.delayedCall(8000, () => {
-      this.deactivateStar();
-    });
-  }
-
-  deactivateStar(): void {
-    this.isStarPowered = false;
-    this.isInvulnerable = false;
-
-    // Restore speed
-    this.moveSpeed = this.baseSpeed;
-    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    body.setMaxVelocityX(this.moveSpeed);
-
-    // Stop rainbow tint
-    if (this.starTintTimer) {
-      this.starTintTimer.remove(false);
-      this.starTintTimer = undefined;
-    }
-    if (this.starTimer) {
-      this.starTimer.remove(false);
-      this.starTimer = undefined;
-    }
-
-    this.sprite.clearTint();
-    this.sprite.setAlpha(1);
-  }
-
-  /** Determine and play the correct animation based on game state */
-  private updateAnimState(
-    onGround: boolean,
-    isMoving: boolean,
-    isTurning: boolean,
-    velocityY: number,
-  ): void {
-    let newState: HeroAnimState;
-
-    if (this.attackAnimTimer > 0) {
-      newState = "attack";
-    } else if (!onGround) {
-      newState = velocityY < 0 ? "jump" : "fall";
-    } else if (isTurning) {
-      newState = "turn";
-    } else if (isMoving) {
-      newState = "run";
-    } else {
-      newState = "idle";
-    }
-
-    if (newState !== this.animState) {
-      this.animState = newState;
-      this.playAnim(`hero-anim-${newState}`);
+    const vy = this.body.velocity.y;
+    if (this.pose && !this.celebrating) this.show(this.pose);
+    else if (this.celebrating) this.show(Math.floor(this.idleMs / 260) % 2 === 0 ? "hero-cheer-1" : "hero-cheer-0");
+    else if (this.hurtMs > HURT_MS - 350) this.show("hero-hurt");
+    else if (this.attackMs > 0) {
+      const step = this.attackMs > 170 ? 0 : this.attackMs > 70 ? 1 : 2;
+      this.show(ground ? `hero-attack-${step}` : "hero-air-attack");
+    } else if (this.gliding) this.show("hero-glide");
+    else if (!ground) this.show(vy < -170 ? "hero-rise" : vy < 170 ? "hero-peak" : "hero-fall");
+    else if (this.skidding) this.show("hero-skid");
+    else if (speed > 40) {
+      this.runMs += delta * (speed / PLAYER.runSpeed);
+      this.show(`hero-run-${Math.floor(this.runMs / 58) % 8}`);
+      this.idleMs = 0;
+    } else if (this.landMs > 0) this.show("hero-land");
+    else {
+      this.runMs = 0;
+      this.show(this.idleMs % 3200 > 3040 ? "hero-idle-1" : "hero-idle-0");
+      // A slow breath, so standing still never looks frozen.
+      this.squashY += Math.sin(this.idleMs / 330) * 0.0032;
     }
   }
 
-  /** Play an animation if it exists, otherwise fall back to the static texture */
-  private playAnim(key: string): void {
-    if (this.scene.anims.exists(key)) {
-      this.sprite.play(key, true);
+  /** Throws the hero upward, for stomps, springs, and spikes. Also refills the boost. */
+  launch(velocity: number): void {
+    this.body.setVelocityY(velocity);
+    this.hopsLeft = 1 + this.extraHops;
+    this.canCut = false;
+    this.holding = false;
+    this.squash(0.8, 1.25);
+  }
+
+  setBig(big: boolean): void {
+    if (big === this.big) return;
+    this.big = big;
+    this.refit();
+    this.squash(big ? 0.7 : 1.3, big ? 1.4 : 0.7);
+  }
+
+  setTiny(tiny: boolean): void {
+    if (tiny === this.tiny) return;
+    this.tiny = tiny;
+    this.refit();
+    this.squash(tiny ? 1.4 : 0.7, tiny ? 0.7 : 1.4);
+  }
+
+  /** Ducks under things, for sliding and rolling. */
+  setLow(low: boolean): void {
+    if (low === this.low) return;
+    this.low = low;
+    this.refit();
+  }
+
+  /** Changes the body's size without moving the feet. */
+  private refit(): void {
+    this.sizeScale = this.tiny ? 0.48 : this.big ? 1.26 : 1;
+    const [width, tall] = this.tiny ? [18, 28] : this.big ? [34, 72] : [30, 58];
+    const height = this.low ? tall * 0.55 : tall;
+    const feet = this.feet;
+    const { x: vx, y: vy } = this.body.velocity;
+    this.body.setSize(width, height, true);
+    this.body.reset(this.x, feet - height / 2);
+    this.body.setVelocity(vx, vy);
+  }
+
+  override syncView(): void {
+    super.syncView();
+    if (!this.active) return;
+    const { center, top } = this.body;
+    if (this.spin !== 0) {
+      this.view.setOrigin(0.5, 0.5).setPosition(center.x, center.y).setAngle(this.spin);
+      return;
     }
+    this.view.setOrigin(0.5, this.flipped ? 0 : 1).setFlipY(this.flipped);
+    if (this.flipped) this.view.setY(top - 2);
+    else this.view.y -= this.viewLift;
   }
 
-  /** Start celebration animation (call on level complete / boss defeat) */
-  playCelebrate(): void {
-    this.celebrating = true;
-    this.animState = "celebrate";
-    this.playAnim("hero-anim-celebrate");
+  /** Takes a hit. Being big soaks up one. Returns false if the hero was protected. */
+  hurt(fromX: number): boolean {
+    if (this.isSafe) return false;
+    if (this.absorb?.()) {
+      this.hurtMs = HURT_MS * 0.6;
+      return false;
+    }
+    if (this.big) this.setBig(false);
+    else this.hearts--;
+    this.hurtMs = HURT_MS;
+    this.launch(-380);
+    this.body.setVelocityX(this.x < fromX ? -320 : 320);
+    return true;
   }
 
-  /** Stop celebration and return to normal animation state */
-  stopCelebrate(): void {
-    this.celebrating = false;
+  /** Puts the hero down somewhere safe, after a fall. */
+  placeAt(x: number, feetY: number): void {
+    this.body.reset(x, feetY - this.body.halfHeight - 2);
+    this.hurtMs = HURT_MS;
   }
 
-  takeDamage(): void {
-    if (this.isInvulnerable || this.isStarPowered) return;
-
-    this.isInvulnerable = true;
-    this.sprite.setTint(0xff0000);
-
-    // Knockback
-    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    body.setVelocityY(-400);
-
-    // Flash effect
-    this.scene.tweens.add({
-      targets: this.sprite,
-      alpha: 0.3,
-      duration: 100,
-      yoyo: true,
-      repeat: 8,
-      onComplete: () => {
-        this.sprite.setAlpha(1);
-        this.sprite.clearTint();
-        this.isInvulnerable = false;
-      },
-    });
+  startStar(): void {
+    this.starMs = STAR_MS;
+    this.hurtMs = 0;
+    this.view.setAlpha(1);
   }
 }

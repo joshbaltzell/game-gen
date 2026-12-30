@@ -1,33 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Dela_Gothic_One, Jersey_15 } from "next/font/google";
 import "./globals.css";
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const display = Dela_Gothic_One({ variable: "--font-display", weight: "400", subsets: ["latin"] });
+const body = Atkinson_Hyperlegible_Next({ variable: "--font-body", subsets: ["latin"] });
+const pixel = Jersey_15({ variable: "--font-pixel", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "GameGenerator - AI-Powered Mad Libs Platformer",
-  description:
-    "Fill in the blanks, and AI creates a unique story and pixel art platformer game just for you!",
+  title: "GameGenerator: fill in the blanks, play the game",
+  description: "Type ten words and get a story, a cast, and a three-level platform game made from them.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  viewportFit: "cover",
+  themeColor: "#ffc629",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${geistMono.variable} antialiased`}>{children}</body>
+    <html lang="en" className={`${display.variable} ${body.variable} ${pixel.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

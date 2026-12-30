@@ -1,129 +1,103 @@
 import Phaser from "phaser";
 import { AudioManager } from "../systems/AudioManager";
+import { EventBus } from "../EventBus";
+import { loadGeneratedSprites } from "../art/ArtKit";
+import { songFor } from "../music/songFor";
+import type { GameSession } from "../session";
 
+/** Prepares every texture and sound, then tells React that a level can start. */
 export class BootScene extends Phaser.Scene {
   constructor() {
-    super("BootScene");
-  }
-
-  preload(): void {
-    // Create a simple loading bar
-    const { width, height } = this.scale;
-    const barWidth = 300;
-    const barHeight = 20;
-    const barX = (width - barWidth) / 2;
-    const barY = height / 2;
-
-    const bg = this.add.graphics();
-    bg.fillStyle(0x333333, 1);
-    bg.fillRect(barX, barY, barWidth, barHeight);
-
-    const bar = this.add.graphics();
-
-    this.load.on("progress", (value: number) => {
-      bar.clear();
-      bar.fillStyle(0x00d4ff, 1);
-      bar.fillRect(barX, barY, barWidth * value, barHeight);
-    });
-
-    this.load.on("complete", () => {
-      bg.destroy();
-      bar.destroy();
-    });
+    super("Boot");
   }
 
   create(): void {
+    const session = this.registry.get("session") as GameSession;
     this.createPlaceholderTextures();
-    this.createHeroAnimations();
-
-    // Generate procedural audio buffers, then proceed to PreloadScene.
-    // Guard against React Strict Mode destroying this scene mid-init.
-    const audio = new AudioManager();
-    audio.init().then(() => {
-      if (!this.scene?.isActive("BootScene")) return;
-      this.registry.set("audioManager", audio);
-      this.scene.start("PreloadScene");
-    }).catch(() => {
-      // Audio failed — continue without it
-      try { this.scene?.start("PreloadScene"); } catch { /* scene destroyed */ }
+    this.createStandInItems();
+    loadGeneratedSprites(this, session);
+    session.backdrops?.forEach((canvas, i) => {
+      this.textures.addCanvas(`backdrop-${i}`, canvas)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     });
+
+    const audio = new AudioManager();
+    this.registry.set("audio", audio);
+    audio.setMuted(this.registry.get("muted") === true);
+    // React mounts twice in development, so this scene can be destroyed while sound is being made.
+    let destroyed = false;
+    this.events.once("destroy", () => (destroyed = true));
+    // Sound is a bonus. If it can't be made, the game still starts.
+    void audio
+      .init(songFor(session))
+      .catch(() => {})
+      .then(() => {
+        if (!destroyed) EventBus.emit("ready");
+      });
   }
 
-  /** Register all hero animations after textures exist */
-  private createHeroAnimations(): void {
-    // Idle — gentle breathing cycle
-    this.anims.create({
-      key: "hero-anim-idle",
-      frames: [
-        { key: "hero-idle-0" },
-        { key: "hero-idle-1" },
-        { key: "hero-idle-2" },
-        { key: "hero-idle-1" },
-      ],
-      frameRate: 3,
-      repeat: -1,
-    });
+  /** Stand-ins for items the original placeholder set didn't have, plus the weapon effects. */
+  private createStandInItems(): void {
+    const heart = this.add.graphics();
+    heart.fillStyle(0xe8442e, 1);
+    heart.fillCircle(10, 11, 8);
+    heart.fillCircle(24, 11, 8);
+    heart.fillTriangle(3, 15, 31, 15, 17, 32);
+    heart.fillStyle(0xffffff, 0.7);
+    heart.fillCircle(8, 8, 3);
+    heart.generateTexture("stand-in-heart", 34, 34);
+    heart.destroy();
 
-    // Run — 4-frame run cycle
-    this.anims.create({
-      key: "hero-anim-run",
-      frames: [
-        { key: "hero-run-0" },
-        { key: "hero-run-1" },
-        { key: "hero-run-2" },
-        { key: "hero-run-3" },
-      ],
-      frameRate: 10,
-      repeat: -1,
-    });
+    const crystal = this.add.graphics();
+    const gem = (inset: number, color: number, alpha: number) =>
+      crystal.fillStyle(color, alpha).fillPoints(
+        [[46, inset], [90 - inset, 40], [46, 112 - inset], [2 + inset, 40]].map(([x, y]) => new Phaser.Math.Vector2(x, y)),
+        true,
+      );
+    gem(0, 0x231a3d, 1);
+    gem(6, 0x8fe3ff, 1);
+    gem(13, 0xd9f7ff, 1);
+    crystal.fillStyle(0xffffff, 0.9).fillTriangle(46, 12, 34, 34, 22, 34);
+    crystal.generateTexture("crystal", 92, 112);
+    crystal.destroy();
 
-    // Jump — single ascending frame
-    this.anims.create({
-      key: "hero-anim-jump",
-      frames: [{ key: "hero-jump-0" }],
-      frameRate: 1,
-      repeat: 0,
-    });
+    const flag = this.add.graphics();
+    flag.fillStyle(0x231a3d, 1);
+    flag.fillRect(4, 0, 6, 84);
+    flag.fillStyle(0xffc629, 1);
+    flag.fillTriangle(10, 6, 50, 22, 10, 38);
+    flag.generateTexture("stand-in-flag", 52, 84);
+    flag.destroy();
 
-    // Fall — single descending frame
-    this.anims.create({
-      key: "hero-anim-fall",
-      frames: [{ key: "hero-fall-0" }],
-      frameRate: 1,
-      repeat: 0,
-    });
+    const shot = this.add.graphics();
+    shot.fillStyle(0xffc629, 0.35);
+    shot.fillCircle(15, 15, 15);
+    shot.fillStyle(0xff7a2f, 1);
+    shot.fillCircle(15, 15, 10);
+    shot.fillStyle(0xfff3b0, 1);
+    shot.fillCircle(17, 13, 5);
+    shot.generateTexture("shot-fireball", 30, 30);
+    shot.destroy();
 
-    // Turn/skid
-    this.anims.create({
-      key: "hero-anim-turn",
-      frames: [{ key: "hero-turn-0" }],
-      frameRate: 1,
-      repeat: 0,
-    });
-
-    // Attack — quick 2-frame punch
-    this.anims.create({
-      key: "hero-anim-attack",
-      frames: [
-        { key: "hero-attack-0" },
-        { key: "hero-attack-1" },
-      ],
-      frameRate: 12,
-      repeat: 0,
-    });
-
-    // Celebrate — pumping fists
-    this.anims.create({
-      key: "hero-anim-celebrate",
-      frames: [
-        { key: "hero-celebrate-0" },
-        { key: "hero-celebrate-1" },
-        { key: "hero-celebrate-2" },
-        { key: "hero-celebrate-1" },
-      ],
-      frameRate: 6,
-      repeat: -1,
-    });
+    // A crescent: the outer arc forward, the inner arc back.
+    const slash = this.add.graphics();
+    const arc = (radius: number, inset: number, color: number, alpha: number) => {
+      const points: Phaser.Math.Vector2[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = -1.25 + (i / 24) * 2.5;
+        points.push(new Phaser.Math.Vector2(44 + Math.cos(t) * radius, 48 + Math.sin(t) * radius));
+      }
+      for (let i = 24; i >= 0; i--) {
+        const t = -1.25 + (i / 24) * 2.5;
+        const thin = radius - inset * Math.cos((t / 1.25) * (Math.PI / 2));
+        points.push(new Phaser.Math.Vector2(44 + Math.cos(t) * thin, 48 + Math.sin(t) * thin));
+      }
+      slash.fillStyle(color, alpha);
+      slash.fillPoints(points, true);
+    };
+    arc(46, 26, 0x8fe3ff, 0.75);
+    arc(45, 13, 0xffffff, 1);
+    slash.generateTexture("shot-wave", 96, 96);
+    slash.destroy();
   }
 
   /** Draw all hero sprite frames programmatically in SNES pixel-art style */
@@ -435,31 +409,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   private createPlaceholderTextures(): void {
-    // ── Controls ──
-
-    // Jump button — coral accent
-    const jumpGfx = this.add.graphics();
-    jumpGfx.fillStyle(0xff6b6b, 0.7);
-    jumpGfx.fillCircle(40, 40, 40);
-    jumpGfx.lineStyle(3, 0xffffff, 0.9);
-    jumpGfx.strokeCircle(40, 40, 40);
-    jumpGfx.generateTexture("jump-button", 80, 80);
-    jumpGfx.destroy();
-
-    // D-pad base
-    const dpadBase = this.add.graphics();
-    dpadBase.fillStyle(0x4a4a6a, 0.5);
-    dpadBase.fillCircle(60, 60, 60);
-    dpadBase.generateTexture("dpad-base", 120, 120);
-    dpadBase.destroy();
-
-    // D-pad thumb
-    const dpadThumb = this.add.graphics();
-    dpadThumb.fillStyle(0xc0c0d8, 0.8);
-    dpadThumb.fillCircle(30, 30, 30);
-    dpadThumb.generateTexture("dpad-thumb", 60, 60);
-    dpadThumb.destroy();
-
     // ══════════════════════════════════════════════════════
     // HERO — SNES-style animated character (Mega Man / Mario vibe)
     //
@@ -511,26 +460,6 @@ export class BootScene extends Phaser.Scene {
     enemyBGfx.generateTexture("enemy-b", 40, 40);
     enemyBGfx.destroy();
 
-    // ── Villain — dark red boss ──
-    const villainGfx = this.add.graphics();
-    villainGfx.fillStyle(0xc9184a, 1);
-    villainGfx.fillRoundedRect(4, 8, 48, 44, 6);
-    // Crown
-    villainGfx.fillStyle(0xffd700, 1);
-    villainGfx.fillRect(12, 2, 32, 8);
-    villainGfx.fillTriangle(12, 2, 18, -6, 24, 2);
-    villainGfx.fillTriangle(24, 2, 28, -8, 32, 2);
-    villainGfx.fillTriangle(32, 2, 38, -6, 44, 2);
-    // Eyes
-    villainGfx.fillStyle(0xffffff, 1);
-    villainGfx.fillRect(12, 18, 12, 10);
-    villainGfx.fillRect(32, 18, 12, 10);
-    villainGfx.fillStyle(0xff0000, 1);
-    villainGfx.fillRect(16, 20, 6, 6);
-    villainGfx.fillRect(36, 20, 6, 6);
-    villainGfx.generateTexture("villain", 56, 56);
-    villainGfx.destroy();
-
     // ── Collectible — gold coin with shine ──
     const collectGfx = this.add.graphics();
     collectGfx.fillStyle(0xf4a261, 1);
@@ -552,104 +481,6 @@ export class BootScene extends Phaser.Scene {
     starGfx.fillCircle(14, 12, 5);
     starGfx.generateTexture("power-up", 32, 32);
     starGfx.destroy();
-
-    // ── Platform tile — slate blue with highlight ──
-    const platformGfx = this.add.graphics();
-    platformGfx.fillStyle(0x3d5a80, 1);
-    platformGfx.fillRect(0, 0, 64, 64);
-    // Top highlight
-    platformGfx.fillStyle(0x5b8fb9, 1);
-    platformGfx.fillRect(0, 0, 64, 6);
-    // Brick lines
-    platformGfx.lineStyle(1, 0x293241, 0.6);
-    platformGfx.strokeRect(0, 0, 64, 64);
-    platformGfx.lineBetween(0, 32, 64, 32);
-    platformGfx.lineBetween(32, 0, 32, 32);
-    platformGfx.lineBetween(16, 32, 16, 64);
-    platformGfx.lineBetween(48, 32, 48, 64);
-    platformGfx.generateTexture("platform-tile-0", 64, 64);
-    platformGfx.destroy();
-
-    // ── Exit portal — swirling teal/pink ──
-    const exitGfx = this.add.graphics();
-    exitGfx.fillStyle(0x2ec4b6, 0.4);
-    exitGfx.fillCircle(24, 24, 24);
-    exitGfx.fillStyle(0xff006e, 0.6);
-    exitGfx.fillCircle(24, 24, 16);
-    exitGfx.fillStyle(0xffffff, 0.8);
-    exitGfx.fillCircle(24, 24, 6);
-    exitGfx.generateTexture("exit-portal", 48, 48);
-    exitGfx.destroy();
-
-    // ── Fire button — orange accent ──
-    const fireGfx = this.add.graphics();
-    fireGfx.fillStyle(0xf4a261, 0.7);
-    fireGfx.fillCircle(30, 30, 30);
-    fireGfx.lineStyle(3, 0xffffff, 0.9);
-    fireGfx.strokeCircle(30, 30, 30);
-    // X symbol
-    fireGfx.lineStyle(4, 0xffffff, 1);
-    fireGfx.lineBetween(18, 18, 42, 42);
-    fireGfx.lineBetween(42, 18, 18, 42);
-    fireGfx.generateTexture("fire-button", 60, 60);
-    fireGfx.destroy();
-
-    // ── Projectile: fireball — bright energy ball with glow ──
-    const fbGfx = this.add.graphics();
-    // Outer glow
-    fbGfx.fillStyle(0xff4400, 0.3);
-    fbGfx.fillCircle(10, 10, 10);
-    // Core
-    fbGfx.fillStyle(0xff6b35, 1);
-    fbGfx.fillCircle(10, 10, 7);
-    // Hot center
-    fbGfx.fillStyle(0xffdd00, 1);
-    fbGfx.fillCircle(9, 8, 4);
-    // White-hot highlight
-    fbGfx.fillStyle(0xffffff, 0.9);
-    fbGfx.fillCircle(8, 7, 2);
-    fbGfx.generateTexture("projectile-fireball", 20, 20);
-    fbGfx.destroy();
-
-    // ── Projectile: boomerang — large dramatic spinning blade ──
-    const bmGfx = this.add.graphics();
-    // Outer glow ring
-    bmGfx.fillStyle(0x00d4ff, 0.2);
-    bmGfx.fillCircle(16, 16, 16);
-    // Main diamond shape — larger
-    bmGfx.fillStyle(0x00d4ff, 1);
-    bmGfx.fillTriangle(16, 0, 32, 16, 16, 32);
-    bmGfx.fillTriangle(16, 0, 0, 16, 16, 32);
-    // Inner detail
-    bmGfx.fillStyle(0x66eeff, 0.8);
-    bmGfx.fillTriangle(16, 6, 26, 16, 16, 26);
-    bmGfx.fillTriangle(16, 6, 6, 16, 16, 26);
-    // Center gem
-    bmGfx.fillStyle(0xffffff, 0.9);
-    bmGfx.fillCircle(16, 16, 4);
-    bmGfx.generateTexture("projectile-boomerang", 32, 32);
-    bmGfx.destroy();
-
-    // ── Projectile: wave — large blade slash arc ──
-    const wvGfx = this.add.graphics();
-    // Arc slash shape
-    wvGfx.fillStyle(0x2ec4b6, 0.9);
-    wvGfx.fillEllipse(32, 32, 56, 48);
-    // Inner cut-out to make it arc-shaped
-    wvGfx.fillStyle(0x000000, 0);
-    // Bright edge
-    wvGfx.fillStyle(0x7efce0, 0.8);
-    wvGfx.fillEllipse(32, 28, 44, 12);
-    // Sharp tip highlight
-    wvGfx.lineStyle(3, 0xffffff, 0.9);
-    wvGfx.beginPath();
-    wvGfx.arc(32, 32, 24, -0.8, 0.8, false);
-    wvGfx.strokePath();
-    // Center energy
-    wvGfx.fillStyle(0xffffff, 0.5);
-    wvGfx.fillCircle(32, 28, 6);
-    wvGfx.generateTexture("projectile-wave", 64, 64);
-    wvGfx.destroy();
 
     // ── Boss: Charger — red armored bull-like beast ──
     const chargerGfx = this.add.graphics();

@@ -1,0 +1,178 @@
+{
+  "themeId": "jungle",
+  "entries": {
+    "heroName": "Zara Fernwood",
+    "villainName": "Sir Pickle Pants",
+    "heroWeapon": "Stone Machete",
+    "sidekick": "Loyal Capybara",
+    "temple": "Moss Ruins",
+    "collectible": "Jade Idols",
+    "heroAdj": "Fearless",
+    "villainAdj": "Grumpy",
+    "obstacle": "Quicksand Pit",
+    "victoryAction": "drumming",
+    "superpower": "Barrel Roll"
+  },
+  "story": {
+    "title": "Jade Jungle Jamboree",
+    "epilogue": "With the Jade Idols safe, the temple paths settle into place, and the jungle glows warmly again. Sir Pickle Pants promises to grumble more quietly. Zara Fernwood thanks her Loyal Capybara for every mighty leap. Then the whole clearing joins Zara in a joyful celebration of drumming.",
+    "chapters": [
+      {
+        "chapterNumber": 1,
+        "title": "Fernwood Welcome",
+        "narrative": "Zara Fernwood enters a bright jungle, carrying a Stone Machete for clearing tangled vines. Her Loyal Capybara trots beside her and helps her leap higher over roots and streams. Zara is Fearless, so even the loudest bird calls make her grin. At the sunny trailhead, a map points toward the Moss Ruins—and the mysterious Jade Idols.",
+        "objective": "Clear the vine-choked trail and reach the Moss Ruins gate.",
+        "levelDescription": "A welcoming jungle at late morning, with lime-green ferns, golden sunbeams, a turquoise stream, and a broad stone gate framed by flowering vines.",
+        "enemyDescription": "A round, waddling jungle beetle with a leafy green shell and one tiny feather stuck proudly on its head.",
+        "bossName": "Captain Banyan",
+        "bossDescription": "A tall, barrel-shaped tree stump with mossy brown bark, a leafy green mustache, and a bright yellow explorer sash.",
+        "bossTaunt": "I practiced that entrance all morning!"
+      },
+      {
+        "chapterNumber": 2,
+        "title": "Quicksand Crossing",
+        "narrative": "Beyond the temple gate, the trail grows stranger. The ground gives a slow wobble, and a wide Quicksand Pit blocks the way. Zara Fernwood spots odd footprints circling its edge. Her Loyal Capybara finds springy roots that help her leap higher, while the Stone Machete trims hanging vines into handy stepping lines. Someone has been guarding this crossing.",
+        "objective": "Cross the Quicksand Pit and find the hidden temple passage.",
+        "levelDescription": "A shadowy jungle basin at sunset, colored in deep teal, muddy gold, and violet, with crooked trees, dangling vines, and a half-sunken stone bridge.",
+        "enemyDescription": "A tiny, puff-bodied flying bug in orange and purple, with a teacup-shaped helmet tilted over one eye.",
+        "bossName": "Muddlewing",
+        "bossDescription": "A plump, hovering moth with dusty lavender wings, a teal travel cloak, and a belt full of jangling seed pods.",
+        "bossTaunt": "My landing was nearly graceful!"
+      },
+      {
+        "chapterNumber": 3,
+        "title": "Idol Keeper's Lair",
+        "narrative": "Inside the Moss Ruins, Zara Fernwood finds the Jade Idols glowing beneath a tangled canopy of roots. Sir Pickle Pants, the Grumpy jungle tyrant, has been using their glow to make the temple paths twist around. Zara and her Loyal Capybara follow the gentle light, leap past crumbling tiles, and reach the throne room. The final challenge awaits.",
+        "objective": "Reach Sir Pickle Pants and reclaim the Jade Idols.",
+        "levelDescription": "A vine-covered throne chamber at midnight, with jade-green light, indigo shadows, cracked pillars, and a high stone dais beneath a tangled ceiling.",
+        "enemyDescription": "A squat, springy frog in mossy green with a tiny golden crown perched sideways on its head.",
+        "bossName": "Sir Pickle Pants",
+        "bossDescription": "A broad, pear-shaped tyrant in a plum-colored jacket, bright green trousers, and a crooked gold crown.",
+        "bossTaunt": "These trousers are strictly ceremonial!"
+      }
+    ],
+    "design": {
+      "weaponStyle": "swing",
+      "weaponColor": "#57d8b2",
+      "growName": "Jade Snack",
+      "chapters": [
+        {
+          "twist": "none",
+          "weather": "leaves",
+          "liquidName": "stream water",
+          "liquidColor": "#35c9c2",
+          "enemyName": "Waddle Beetles",
+          "signs": [
+            "Welcome, Fearless explorers!",
+            "Stone Machete: excellent vine manners.",
+            "Moss Ruins this way, mind the moss."
+          ],
+          "bossQuips": [
+            "My stump is still standing!",
+            "That sash took ages to tie!",
+            "I meant to do that!"
+          ],
+          "power": {
+            "id": "roll",
+            "name": "Barrel Roll",
+            "look": "a spinning round wooden barrel with iron hoops"
+          }
+        },
+        {
+          "twist": "bouncy",
+          "weather": "bubbles",
+          "liquidName": "Quicksand Pit",
+          "liquidColor": "#a58a4d",
+          "enemyName": "Teacup Bugs",
+          "signs": [
+            "Quicksand Pit: please don't take a dip.",
+            "Bouncy roots are not official stairs.",
+            "The Jade Idols are not trail snacks."
+          ],
+          "bossQuips": [
+            "My wings need a minute!",
+            "That was a very rude breeze!",
+            "I meant to hover there!"
+          ],
+          "power": {
+            "id": "grapple",
+            "name": "Vine Grab",
+            "look": "a curled green jungle vine with a wooden hook on the end"
+          }
+        },
+        {
+          "twist": "dark",
+          "weather": "sparkles",
+          "liquidName": "glowing sap",
+          "liquidColor": "#62bd77",
+          "enemyName": "Crown Hoppers",
+          "signs": [
+            "Sir Pickle Pants prefers dramatic lighting.",
+            "Grumpy tyrant at work; please whisper.",
+            "Jade Idols: look, don't juggle."
+          ],
+          "bossQuips": [
+            "My crown is slightly crooked!",
+            "These trousers are very important!",
+            "I shall grumble about this later!"
+          ],
+          "power": {
+            "id": "ground_pound",
+            "name": "Temple Stomp",
+            "look": "a cracked grey stone fist with orange dust"
+          }
+        }
+      ],
+      "feel": "heavy",
+      "song": {
+        "key": 2,
+        "scale": "dorian",
+        "tempo": 112,
+        "groove": "funk",
+        "lead": "marimba",
+        "chords": [
+          1,
+          4,
+          1,
+          7
+        ],
+        "hookA": [
+          1,
+          0,
+          1,
+          3,
+          0,
+          4,
+          5,
+          0,
+          0,
+          3,
+          4,
+          0,
+          3,
+          1,
+          0,
+          0
+        ],
+        "hookB": [
+          8,
+          0,
+          7,
+          5,
+          0,
+          7,
+          0,
+          5,
+          4,
+          0,
+          3,
+          4,
+          0,
+          3,
+          1,
+          0
+        ]
+      }
+    }
+  }
+}

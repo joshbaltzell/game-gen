@@ -1,0 +1,175 @@
+{
+  "themeId": "underwater",
+  "entries": {
+    "heroName": "Finn Tidewalker",
+    "villainName": "Kraken King",
+    "heroWeapon": "Trident",
+    "sidekick": "Baby Sea Turtle",
+    "reef": "Bubble Bay",
+    "collectible": "Golden Pearls",
+    "heroAdj": "Plucky",
+    "villainAdj": "Colossal",
+    "obstacle": "Whirlpool",
+    "victoryAction": "bubble blowing",
+    "superpower": "Giant Bubble Burp"
+  },
+  "story": {
+    "title": "Bubble Bay Rescue",
+    "epilogue": "Finn returns the Golden Pearls to Bubble Bay, where every arch glows brighter than before. Baby Sea Turtle leads the neighbors in a happy parade, while Kraken King promises to practice better hiding places. Finn celebrates with bubble blowing, filling the bay with shining bubbles that float all the way home.",
+    "chapters": [
+      {
+        "chapterNumber": 1,
+        "title": "Welcome Bubble Bay",
+        "narrative": "Plucky Finn Tidewalker arrives at Bubble Bay, where coral arches sparkle and friendly bubbles drift like tiny lanterns. Baby Sea Turtle swims alongside, showing Finn how to leap higher with a gentle boost from its shell. The town’s Golden Pearls have vanished. A nervous clatter from the reef points toward a nearby grotto, where a servant of Kraken King guards the first clue.",
+        "objective": "Leap across the reef and recover the clue from Kraken King’s servant.",
+        "levelDescription": "A bright morning reef in turquoise and sunny yellow, with pink coral arches, clear pools, and a distant shell-shaped grotto.",
+        "enemyDescription": "A round, walking coral crab in orange and pink, with one tiny flag stuck to its shell.",
+        "bossName": "Coral Captain",
+        "bossDescription": "A squat, shell-shaped figure in coral-red armor, wearing a blue captain’s sash and a tall, swaying seaweed hat.",
+        "bossTaunt": "My hat has its own tide schedule!"
+      },
+      {
+        "chapterNumber": 2,
+        "title": "Whirlpool Passage",
+        "narrative": "The clue leads Finn and Baby Sea Turtle into a stranger stretch of ocean, where the water turns violet and currents tug in every direction. A Whirlpool churns between the crooked rocks, guarding the route to Kraken King’s hidden lair. Baby Sea Turtle helps Finn leap over spinning foam rings. Beyond the hazard, a flying servant swoops away with a map scrap.",
+        "objective": "Cross the Whirlpool and catch the flying servant to claim its map scrap.",
+        "levelDescription": "A dusky violet trench at twilight, with crooked black rocks, spiraling foam rings, and a faint green glow beyond the passage.",
+        "enemyDescription": "A kite-shaped flying fish in teal and lavender, with a little teacup balanced on its head.",
+        "bossName": "Gale Glider",
+        "bossDescription": "A wide-winged manta ray in stormy blue, dressed in a bright yellow scarf and a polished silver belt.",
+        "bossTaunt": "I practiced that swoop for ages!"
+      },
+      {
+        "chapterNumber": 3,
+        "title": "Kraken King's Lair",
+        "narrative": "The map scrap reveals a doorway beneath a sunken palace. Finn and Baby Sea Turtle slip inside, where the halls twist around towers of dark stone and the missing Golden Pearls glow behind a grand gate. At the center waits Kraken King, Colossal and pleased with his clever hiding place. Finn grips the Trident, ready to bring the pearls back to Bubble Bay.",
+        "objective": "Navigate the lair, face Kraken King, and retrieve the Golden Pearls.",
+        "levelDescription": "A deep-sea palace at midnight, colored ink blue and emerald, with dark stone towers, pearl-lit arches, and a grand golden gate.",
+        "enemyDescription": "A springy, hopping sea urchin in midnight blue, with one bright pink star-shaped pebble on its back.",
+        "bossName": "Kraken King",
+        "bossDescription": "A Colossal purple octopus with a crown of green coral, a dark velvet cape, and golden cuffs on its curling arms.",
+        "bossTaunt": "Please admire my excellent gate!"
+      }
+    ],
+    "design": {
+      "weaponStyle": "shoot",
+      "weaponColor": "#63e8ff",
+      "growName": "Pearl Pudding",
+      "chapters": [
+        {
+          "twist": "none",
+          "weather": "bubbles",
+          "liquidName": "reef pools",
+          "liquidColor": "#32c9be",
+          "enemyName": "Flag Crabs",
+          "signs": [
+            "Welcome to Bubble Bay. Mind the cheerful coral.",
+            "Pearls missing? Please check the grotto.",
+            "The gatekeeper ahead is mostly hat."
+          ],
+          "bossQuips": [
+            "My hat is wobbling!",
+            "That was a very bold leap!"
+          ],
+          "power": {
+            "id": "bubble",
+            "name": "Giant Bubble Burp",
+            "look": "a big shiny round soap bubble with pink and blue rainbow edges"
+          }
+        },
+        {
+          "twist": "windy",
+          "weather": "bubbles",
+          "liquidName": "Whirlpool",
+          "liquidColor": "#774bd1",
+          "enemyName": "Teacup Flyers",
+          "signs": [
+            "Whirlpool ahead. Keep your fins tucked.",
+            "Maps may fly. Please do not chase blindly.",
+            "Swooping hours: always."
+          ],
+          "bossQuips": [
+            "My scarf is doing that!",
+            "That swoop was nearly perfect!"
+          ],
+          "power": {
+            "id": "whirlwind",
+            "name": "Twirly Tide",
+            "look": "a small swirling turquoise water spout with white foam"
+          }
+        },
+        {
+          "twist": "dark",
+          "weather": "sparkles",
+          "liquidName": "ink pools",
+          "liquidColor": "#17345f",
+          "enemyName": "Pebble Hoppers",
+          "signs": [
+            "Lair entrance. Compliments are optional.",
+            "Golden Pearls ahead. Try not to gasp.",
+            "The gate was expensive. Please knock."
+          ],
+          "bossQuips": [
+            "My gate was very expensive!",
+            "Those bubbles are distracting!"
+          ],
+          "power": {
+            "id": "shield",
+            "name": "Clam Slam",
+            "look": "a big scalloped pearl-pink clam shell with a gold rim"
+          }
+        }
+      ],
+      "feel": "precise",
+      "song": {
+        "key": 9,
+        "scale": "minor",
+        "tempo": 160,
+        "groove": "surf",
+        "lead": "banjo",
+        "chords": [
+          1,
+          7,
+          6,
+          5
+        ],
+        "hookA": [
+          5,
+          5,
+          4,
+          3,
+          0,
+          1,
+          3,
+          0,
+          4,
+          4,
+          3,
+          1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "hookB": [
+          8,
+          8,
+          7,
+          5,
+          0,
+          7,
+          5,
+          4,
+          5,
+          0,
+          4,
+          3,
+          1,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

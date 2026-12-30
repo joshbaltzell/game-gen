@@ -1,242 +1,181 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { themes, getThemeById } from "@/data/themes";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Cartridge } from "@/components/Cartridge";
 import { checkBlockedWords } from "@/data/blockedWords";
-import { useGameStore } from "@/stores/gameStore";
+import { getThemeById, themes } from "@/data/themes";
+import { useDraft } from "@/stores/gameStore";
 import type { Theme, ThemeBlank } from "@/types/madlibs";
 
-/** Pick a random suggestion for a blank, falling back to placeholder */
-function randomSuggestion(blank: ThemeBlank): string {
-  const pool = blank.suggestions && blank.suggestions.length > 0
-    ? blank.suggestions
-    : [blank.placeholder];
-  return pool[Math.floor(Math.random() * pool.length)];
+type Words = Record<string, string>;
+
+function pick(blank: ThemeBlank, not?: string): string {
+  const options = (blank.suggestions ?? [blank.placeholder]).filter((s) => s !== not);
+  return options[Math.floor(Math.random() * options.length)] ?? blank.placeholder;
 }
+
+const fillAll = (theme: Theme, before: Words = {}): Words =>
+  Object.fromEntries(theme.blanks.map((b) => [b.id, pick(b, before[b.id])]));
 
 export default function CreatePage() {
   const router = useRouter();
-  const setFormData = useGameStore((s) => s.setFormData);
-  const setGameStatus = useGameStore((s) => s.setGameStatus);
+  const draft = useDraft();
+  const [theme, setTheme] = useState<Theme | null>(null);
+  const [words, setWords] = useState<Words>({});
+  const [bad, setBad] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
-  const [selectedTheme, setSelectedTheme] = useState<Theme | null>(null);
-  const [entries, setEntries] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [moderationError, setModerationError] = useState<string | null>(null);
+  // Coming back from the making page puts the same words in the form.
+  useEffect(() => {
+    const { themeId, entries, flaggedFields } = useDraft.getState();
+    const saved = themeId ? getThemeById(themeId) : undefined;
+    if (!saved || flaggedFields.length === 0) return;
+    // Read after the first render, because the server can't see the saved words.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTheme(saved);
+    setWords(entries);
+    setBad(Object.fromEntries(flaggedFields.map((id) => [id, "Try another word"])));
+    setProblem("Some of those words aren't allowed. Swap the marked ones and try again.");
+  }, []);
 
-  const handleThemeSelect = (themeId: string) => {
-    const theme = getThemeById(themeId);
-    if (theme) {
-      setSelectedTheme(theme);
-      // Auto-fill with random suggestions
-      const randomEntries: Record<string, string> = {};
-      for (const blank of theme.blanks) {
-        randomEntries[blank.id] = randomSuggestion(blank);
-      }
-      setEntries(randomEntries);
-      setErrors({});
-      setModerationError(null);
-    }
+  const choose = (next: Theme | null) => {
+    setTheme(next);
+    setWords(next ? fillAll(next) : {});
+    setBad({});
+    setProblem(null);
+    window.scrollTo(0, 0);
   };
 
-  const handleShuffle = useCallback(() => {
-    if (!selectedTheme) return;
-    const randomEntries: Record<string, string> = {};
-    for (const blank of selectedTheme.blanks) {
-      randomEntries[blank.id] = randomSuggestion(blank);
-    }
-    setEntries(randomEntries);
-  }, [selectedTheme]);
-
-  const handleInputChange = (id: string, value: string) => {
-    setEntries((prev) => ({ ...prev, [id]: value }));
-
-    // Clear error on change
-    if (errors[id]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-    }
+  const change = (id: string, value: string) => {
+    setWords((w) => ({ ...w, [id]: value }));
+    setBad((b) => Object.fromEntries(Object.entries(b).filter(([key]) => key !== id)));
   };
 
-  const validateAndSubmit = async () => {
-    if (!selectedTheme) return;
-
-    const newErrors: Record<string, string> = {};
-
-    // Validate all fields
-    for (const blank of selectedTheme.blanks) {
-      const value = (entries[blank.id] || "").trim();
-
-      if (!value) {
-        newErrors[blank.id] = "This field is required";
-        continue;
-      }
-
-      if (value.length > blank.maxLength) {
-        newErrors[blank.id] = `Max ${blank.maxLength} characters`;
-        continue;
-      }
-
-      // Client-side blocklist
-      const blockCheck = checkBlockedWords(value);
-      if (blockCheck.blocked) {
-        newErrors[blank.id] = blockCheck.reason || "Not allowed";
-        continue;
-      }
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!theme || checking) return;
+    const issues: Record<string, string> = {};
+    for (const blank of theme.blanks) {
+      const value = words[blank.id]?.trim();
+      if (!value) issues[blank.id] = "Fill this in";
+      else if (checkBlockedWords(value).blocked) issues[blank.id] = "Try another word";
     }
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
+    setBad(issues);
+    const first = Object.keys(issues)[0];
+    if (first) {
+      setProblem("Fix the marked words, then try again.");
+      document.getElementById(first)?.focus();
       return;
     }
 
-    setIsSubmitting(true);
-    setModerationError(null);
-
+    setChecking(true);
+    setProblem(null);
     try {
-      // Server-side moderation
-      const modRes = await fetch("/api/moderate", {
+      const response = await fetch("/api/moderate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entries }),
+        body: JSON.stringify({ themeId: theme.id, entries: words }),
       });
-
-      const modData = await modRes.json();
-
-      if (modData.flagged) {
-        setModerationError(
-          "Some of your entries were flagged. Please revise and try again."
-        );
-        if (modData.flaggedFields) {
-          const flaggedErrors: Record<string, string> = {};
-          for (const field of modData.flaggedFields) {
-            flaggedErrors[field] = "This entry was flagged — try something else";
-          }
-          setErrors(flaggedErrors);
-        }
-        setIsSubmitting(false);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (result.flaggedFields.length > 0) {
+        setBad(Object.fromEntries(result.flaggedFields.map((id: string) => [id, "Try another word"])));
+        setProblem("Some of those words aren't allowed. Swap the marked ones and try again.");
+        setChecking(false);
         return;
       }
-
-      // Save to store and navigate to loading
-      setFormData(selectedTheme.id, entries);
-      setGameStatus("generating");
-      router.push("/loading");
-    } catch {
-      setModerationError("Failed to validate. Please try again.");
-      setIsSubmitting(false);
+      draft.submit(theme.id, words);
+      router.push("/make");
+    } catch (error) {
+      setProblem((error instanceof Error && error.message) || "Couldn't check your words. Try again.");
+      setChecking(false);
     }
   };
 
-  // Theme selection screen
-  if (!selectedTheme) {
+  if (!theme) {
     return (
-      <main className="min-h-screen p-6 bg-[var(--background)]">
-        <div className="max-w-2xl mx-auto space-y-8">
-          <div className="text-center space-y-2">
-            <h1 className="text-3xl font-bold text-[var(--accent)]">
-              Choose Your Theme
-            </h1>
-            <p className="text-sm opacity-60">
-              Pick a world for your adventure
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            {themes.map((theme) => (
+      <main className="mx-auto min-h-dvh max-w-6xl px-6 py-10 sm:py-14">
+        <Link href="/" className="link">
+          Back to the shelf
+        </Link>
+        <h1 className="mt-6 text-[clamp(2rem,5vw,3.4rem)]">Pick a world</h1>
+        <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-4">
+          {themes.map((t) => (
+            <li key={t.id}>
               <button
-                key={theme.id}
-                onClick={() => handleThemeSelect(theme.id)}
-                className="p-6 rounded-xl bg-[var(--surface)] border-2 border-transparent hover:border-[var(--accent)] transition-all text-left space-y-2 active:scale-95 transform"
+                type="button"
+                onClick={() => choose(t)}
+                className="block w-full text-left transition-transform duration-150 hover:-translate-y-2"
               >
-                <div className="text-4xl">{theme.icon}</div>
-                <div className="font-bold text-[var(--foreground)]">
-                  {theme.name}
-                </div>
-                <div className="text-xs opacity-50">{theme.description}</div>
+                <Cartridge themeId={t.id} title={t.name} />
               </button>
-            ))}
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       </main>
     );
   }
 
-  // Mad Libs form
+  const byId = new Map(theme.blanks.map((b) => [b.id, b]));
   return (
-    <main className="min-h-screen p-6 bg-[var(--background)] overflow-y-auto">
-      <div className="max-w-lg mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => setSelectedTheme(null)}
-            className="text-sm text-[var(--accent)] hover:opacity-80"
-          >
-            &larr; Back
+    <main className="on-dark min-h-dvh px-4 py-8 text-white sm:px-6 sm:py-12" style={{ background: theme.color }}>
+      <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1fr_19rem]">
+        <form onSubmit={submit} noValidate>
+          <button type="button" className="link" onClick={() => choose(null)}>
+            Pick a different world
           </button>
-          <div className="text-center">
-            <h1 className="text-xl font-bold text-[var(--foreground)]">
-              {selectedTheme.icon} {selectedTheme.name}
-            </h1>
-          </div>
-          <div className="w-12" />
-        </div>
-
-        <div className="text-center space-y-2">
-          <p className="text-sm opacity-60">
-            Fill in each blank to create your unique adventure!
+          <h1 className="mt-5 text-[clamp(1.8rem,4.4vw,3rem)]">Fill in the blanks</h1>
+          <p className="mt-3 max-w-[36rem]">
+            Keep these words or type your own. Silly is good: whatever you write is what turns up in the game.
           </p>
-          <button
-            onClick={handleShuffle}
-            className="px-4 py-2 rounded-lg bg-[var(--surface)] border border-[var(--surface-light)] text-sm font-medium hover:bg-[var(--surface-light)] transition-colors active:scale-95 transform"
-          >
-            🎲 Shuffle All
-          </button>
-        </div>
 
-        {moderationError && (
-          <div className="p-3 rounded-lg bg-red-900/30 border border-red-500/50 text-red-300 text-sm text-center">
-            {moderationError}
+          <div className="mt-6 rounded-lg bg-paper px-5 py-7 text-[clamp(1.1rem,2.2vw,1.4rem)] leading-[2.1] text-ink sm:px-9 sm:py-9">
+            {theme.page.split(/\{(\w+)\}/).map((part, i) => {
+              const blank = i % 2 === 1 ? byId.get(part) : undefined;
+              if (!blank) return <Fragment key={i}>{part}</Fragment>;
+              return (
+                <span key={i} className={`blank ${bad[blank.id] ? "blank-bad" : ""}`}>
+                  <input
+                    id={blank.id}
+                    value={words[blank.id] ?? ""}
+                    onChange={(e) => change(blank.id, e.target.value)}
+                    maxLength={blank.maxLength}
+                    size={Math.max(5, (words[blank.id] ?? "").length)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={Boolean(bad[blank.id])}
+                    aria-describedby={`${blank.id}-label`}
+                    aria-label={blank.label}
+                  />
+                  <span id={`${blank.id}-label`} className="blank-label">
+                    {bad[blank.id] ?? blank.label}
+                  </span>
+                </span>
+              );
+            })}
           </div>
-        )}
 
-        <div className="space-y-4">
-          {selectedTheme.blanks.map((blank: ThemeBlank) => (
-            <div key={blank.id} className="space-y-1">
-              <label className="flex items-center gap-2 text-sm font-medium text-[var(--foreground)]">
-                {blank.label}
-                <span className="text-xs opacity-40">({blank.partOfSpeech})</span>
-              </label>
-              <input
-                type="text"
-                placeholder={blank.placeholder}
-                maxLength={blank.maxLength}
-                value={entries[blank.id] || ""}
-                onChange={(e) => handleInputChange(blank.id, e.target.value)}
-                className={`w-full px-4 py-3 rounded-lg bg-[var(--surface)] border-2 text-[var(--foreground)] placeholder:opacity-30 focus:outline-none focus:border-[var(--accent)] transition-colors ${
-                  errors[blank.id]
-                    ? "border-red-500"
-                    : "border-[var(--surface-light)]"
-                }`}
-              />
-              {errors[blank.id] && (
-                <p className="text-xs text-red-400">{errors[blank.id]}</p>
-              )}
-            </div>
-          ))}
+          {problem && (
+            <p role="alert" className="mt-5 rounded-lg bg-paper px-4 py-3 font-bold text-tomato">
+              {problem}
+            </p>
+          )}
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <button type="submit" className="button bg-sun text-ink" disabled={checking}>
+              {checking ? "Checking your words" : "Make this game"}
+            </button>
+            <button type="button" className="button button-plain" onClick={() => setWords(fillAll(theme, words))}>
+              Shuffle the words
+            </button>
+          </div>
+        </form>
+
+        <div className="hidden pt-14 lg:sticky lg:top-6 lg:block" aria-hidden="true">
+          <Cartridge themeId={theme.id} title={`${words.heroName || "Hero"} vs ${words.villainName || "Villain"}`} />
         </div>
-
-        <button
-          onClick={validateAndSubmit}
-          disabled={isSubmitting}
-          className="w-full py-4 rounded-lg bg-[var(--accent)] text-[var(--background)] font-bold text-lg hover:opacity-90 transition-opacity disabled:opacity-50 active:scale-95 transform"
-        >
-          {isSubmitting ? "Checking..." : "Generate My Game!"}
-        </button>
       </div>
     </main>
   );

@@ -21,10 +21,12 @@ export interface Theme {
   id: string;
   name: string;
   description: string;
-  icon: string;
   blanks: ThemeBlank[];
-  artDirection: string;
-  storyPromptTemplate: string;
+  /** Used in prompts, such as "space adventure". */
+  genre: string;
+  /** The Mad Libs page. `{id}` marks where each blank goes. */
+  page: string;
+  /** Page color for this theme. Dark enough for white text. */
+  color: string;
   levelCount: number;
-  colorPalette: string[];
 }

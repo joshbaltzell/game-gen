@@ -1,0 +1,178 @@
+{
+  "themeId": "fantasy",
+  "entries": {
+    "heroName": "Grandma Turbo",
+    "villainName": "Count Broccoli",
+    "heroWeapon": "Spaghetti Lasso",
+    "sidekick": "Nervous Goose",
+    "kingdom": "Waffle Valley",
+    "collectible": "Lost Mittens",
+    "heroAdj": "sleepy",
+    "villainAdj": "pompous",
+    "obstacle": "Lava Fondue",
+    "victoryAction": "the robot dance",
+    "superpower": "Power Nap"
+  },
+  "story": {
+    "title": "Waffle Valley Quest",
+    "epilogue": "Count Broccoli's mitten-powered plan unraveled, and the Lost Mittens returned to their owners across Waffle Valley. The Count agreed to trade pompous speeches for helpful gardening. Grandma Turbo, still a little sleepy, thanked Nervous Goose for every mighty flap. Together they celebrated by doing the robot dance beneath the valley's bright banners.",
+    "chapters": [
+      {
+        "chapterNumber": 1,
+        "title": "Sunny Syrup Fields",
+        "narrative": "Grandma Turbo arrived in Waffle Valley on a bright morning, feeling sleepy but ready for adventure. Nervous Goose, her helpful companion, flapped beside her and promised to help her leap higher. A trail of Lost Mittens led toward the valley's sunny fields. Grandma Turbo twirled her Spaghetti Lasso, hoping to discover who had scattered them.",
+        "objective": "Follow the Lost Mittens and reach the orchard gate.",
+        "levelDescription": "A sunny orchard at midmorning, with golden waffle-shaped hills, blue skies, syrup-bright streams, and a welcoming wooden gate.",
+        "enemyDescription": "A round, waddling beetle with a peach-colored shell and tiny green boots; one boot has a bell tied to it.",
+        "bossName": "Sir Syrup Snout",
+        "bossDescription": "A tall, pear-shaped badger with a glossy amber coat, a green vest, and a tall white hat.",
+        "bossTaunt": "I practiced that entrance all morning!"
+      },
+      {
+        "chapterNumber": 2,
+        "title": "Fondue Drift",
+        "narrative": "The mitten trail wandered into a strange, steaming canyon where Lava Fondue bubbled in every ditch. Grandma Turbo crossed carefully while Nervous Goose flapped overhead, helping her leap higher over the riskiest pools. A fluttering messenger revealed that Count Broccoli had ordered the Lost Mittens gathered for a grand, mysterious plan. The trail continued toward his distant tower.",
+        "objective": "Cross the Lava Fondue canyon and follow the messenger's trail.",
+        "levelDescription": "A crooked canyon at sunset, with violet cliffs, orange bubbling pools, wobbly stone bridges, and a distant tower on the horizon.",
+        "enemyDescription": "A flat, fluttering moth with a purple body and yellow wings; one wing bears a tiny, crooked spoon-shaped mark.",
+        "bossName": "Madame Whisk",
+        "bossDescription": "A hovering, round owl with silver feathers, a coral scarf, and spectacles shaped like little moons.",
+        "bossTaunt": "My feathers are absolutely unruffled!"
+      },
+      {
+        "chapterNumber": 3,
+        "title": "Count's Cabbage Keep",
+        "narrative": "At last, Grandma Turbo reached Count Broccoli's lair, a fortress of crooked towers and overconfident banners. The Count had collected the Lost Mittens to decorate a throne that he claimed would make him ruler of every cozy corner in Waffle Valley. Grandma Turbo tightened her Spaghetti Lasso. Nervous Goose took a deep breath and prepared one final helpful flap.",
+        "objective": "Reach Count Broccoli's throne room and stop his mitten-powered plan.",
+        "levelDescription": "A shadowy fortress interior at midnight, with deep green stone, purple banners, tall crooked towers, and a throne room lit by pale blue lanterns.",
+        "enemyDescription": "A springy, round frog with a dark teal body and orange spots; one spot looks exactly like a tiny crown.",
+        "bossName": "Count Broccoli",
+        "bossDescription": "A broad, stalk-shaped sorcerer with leafy green robes, a purple cape, and a polished silver monocle.",
+        "bossTaunt": "Behold my magnificently tidy throne!"
+      }
+    ],
+    "design": {
+      "weaponStyle": "return",
+      "weaponColor": "#ffcf45",
+      "growName": "Mighty Muffin",
+      "chapters": [
+        {
+          "twist": "none",
+          "weather": "sparkles",
+          "liquidName": "Syrup",
+          "liquidColor": "#d68b24",
+          "enemyName": "Boot Beetles",
+          "signs": [
+            "Welcome to Waffle Valley. Mind the syrup.",
+            "Lost Mittens: probably not lost here.",
+            "Orchard ahead. Fruit does not give directions."
+          ],
+          "bossQuips": [
+            "That lasso has excellent manners!",
+            "I meant to do that!",
+            "No syrup on my hat!"
+          ],
+          "power": {
+            "id": "time_stop",
+            "name": "Power Nap",
+            "look": "a round golden alarm clock with a sleepy blue nightcap and tiny Zs"
+          }
+        },
+        {
+          "twist": "low_gravity",
+          "weather": "embers",
+          "liquidName": "Lava Fondue",
+          "liquidColor": "#ff642e",
+          "enemyName": "Spoon Moths",
+          "signs": [
+            "Lava Fondue: dipping is not recommended.",
+            "Low gravity. Please keep your feet nearby.",
+            "The bridge wobbles. So do we."
+          ],
+          "bossQuips": [
+            "My spectacles are still straight!",
+            "That was a very surprising flap!",
+            "I shall hover elsewhere!"
+          ],
+          "power": {
+            "id": "mount",
+            "name": "Giddy Goose",
+            "look": "a tiny red leather saddle with golden stirrups"
+          }
+        },
+        {
+          "twist": "dark",
+          "weather": "bubbles",
+          "liquidName": "Shadow Pudding",
+          "liquidColor": "#493b72",
+          "enemyName": "Crown Hoppers",
+          "signs": [
+            "Count Broccoli's lair: grand entrance, gloomy exit.",
+            "Bubbles are not a lighting system.",
+            "Throne room ahead. Please admire quietly."
+          ],
+          "bossQuips": [
+            "My cape is still magnificent!",
+            "A most unexpected lasso!",
+            "I demand a rematch after tea!"
+          ],
+          "power": {
+            "id": "snack_curse",
+            "name": "Waffle Curse",
+            "look": "a golden waffle with melting butter and purple magic sparkles"
+          }
+        }
+      ],
+      "feel": "speedy",
+      "song": {
+        "key": 7,
+        "scale": "major",
+        "tempo": 150,
+        "groove": "polka",
+        "lead": "accordion",
+        "chords": [
+          1,
+          5,
+          1,
+          4
+        ],
+        "hookA": [
+          1,
+          3,
+          5,
+          3,
+          6,
+          5,
+          3,
+          0,
+          2,
+          4,
+          6,
+          4,
+          5,
+          3,
+          1,
+          0
+        ],
+        "hookB": [
+          8,
+          0,
+          8,
+          7,
+          6,
+          0,
+          5,
+          0,
+          6,
+          0,
+          6,
+          5,
+          4,
+          3,
+          2,
+          0
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "themeId": "fantasy",
+  "entries": {
+    "heroName": "Lyra Moonshadow",
+    "villainName": "Baron Soggy Socks",
+    "heroWeapon": "Frost Bow",
+    "sidekick": "Talking Toad",
+    "kingdom": "Silverhollow",
+    "collectible": "Golden Acorns",
+    "heroAdj": "Noble",
+    "villainAdj": "Dramatic",
+    "obstacle": "Thorn Maze",
+    "victoryAction": "lute playing",
+    "superpower": "Frosty Sneeze"
+  },
+  "story": {
+    "title": "Silverhollow Quest",
+    "epilogue": "The Golden Acorns return to the Silverhollow fountain, and the sock-drying machine becomes a very useful town laundry helper. Lyra Moonshadow thanks the Talking Toad for its mighty leaps. The grateful townsfolk gather beneath the fair banners, where Lyra celebrates the happy ending with lute playing.",
+    "chapters": [
+      {
+        "chapterNumber": 1,
+        "title": "Sunlit Acorn Fair",
+        "narrative": "Lyra Moonshadow, a noble hero, arrives in Silverhollow on the morning of the Acorn Fair. Golden Acorns have vanished from the town fountain. The Talking Toad offers to help, then proves it can make Lyra leap higher with a cheerful croak. A trail of shiny crumbs leads toward the welcoming meadow. Someone has left a suspiciously tidy bow beside the path.",
+        "objective": "Follow the golden crumbs and recover the missing acorns.",
+        "levelDescription": "A bright meadow at midmorning, with warm green grass, butter-yellow flowers, a blue stream, and a little stone fountain beside colorful fair tents.",
+        "enemyDescription": "A round, walking beetle with a green shell, orange feet, and one tiny feather tucked behind its head.",
+        "bossName": "Sir Crumbwell",
+        "bossDescription": "A tall, pear-shaped badger in a blue waistcoat, a gold-trimmed cap, and polished red boots.",
+        "bossTaunt": "I guard these acorns with impeccable crumbs!"
+      },
+      {
+        "chapterNumber": 2,
+        "title": "Thorn Maze Tangle",
+        "narrative": "Sir Crumbwell admits he works for Baron Soggy Socks, whose dramatic plans have made even the birds nervous. He says a second servant carried the Golden Acorns into the Thorn Maze. Lyra and the Talking Toad follow through a strange valley where paths twist in the breeze. The Frost Bow sends straight, sparkling shots to flip switches and clear harmless bramble gates.",
+        "objective": "Navigate the Thorn Maze and retrieve the acorns from the flying servant.",
+        "levelDescription": "A crooked maze at twilight, colored deep violet and moss green, with towering thorn arches, narrow stone paths, and a distant crooked watchtower.",
+        "enemyDescription": "A fluttering puffball with lavender wings, a pale green body, and a little leaf hat that never sits straight.",
+        "bossName": "Madam Whirligig",
+        "bossDescription": "A plump magpie in a teal traveling cloak, a silver mask, and a tall hat with a spinning weather vane.",
+        "bossTaunt": "My hat is spinning; clearly, I am winning!"
+      },
+      {
+        "chapterNumber": 3,
+        "title": "Soggy Socks Keep",
+        "narrative": "Madam Whirligig reveals that Baron Soggy Socks has been hoarding the Golden Acorns to power a grand, unnecessary sock-drying machine. Lyra and the Talking Toad climb to his keep, where every hallway seems to bounce beneath their feet. The baron awaits in a tower full of squeaky laundry lines. Lyra must outmaneuver him and return the acorns to Silverhollow.",
+        "objective": "Cross the bouncing keep and stop Baron Soggy Socks's machine.",
+        "levelDescription": "A moonlit keep interior in indigo and silver, with a vast round laundry hall, striped banners, towering stone columns, and a brass machine beneath a glass dome.",
+        "enemyDescription": "A springy, hopping mushroom with a red cap, cream-colored spots, and one tiny bell growing from its stem.",
+        "bossName": "Baron Soggy Socks",
+        "bossDescription": "A lanky sorcerer in a plum robe, drooping striped socks, and a dramatic silver cape clasp shaped like a crescent moon.",
+        "bossTaunt": "Behold my machine! It has excellent buttons!"
+      }
+    ],
+    "design": {
+      "weaponStyle": "shoot",
+      "weaponColor": "#8beaff",
+      "growName": "Acorn Cake",
+      "chapters": [
+        {
+          "twist": "none",
+          "weather": "sparkles",
+          "liquidName": "fountain water",
+          "liquidColor": "#62cfff",
+          "enemyName": "Crumb Beetle",
+          "signs": [
+            "Welcome to Silverhollow. Mind the crumbs.",
+            "Golden Acorns make poor fountain plugs.",
+            "The fair is this way. Probably."
+          ],
+          "bossQuips": [
+            "My crumbs are everywhere!",
+            "That was a very tidy hit!",
+            "I shall sweep later!"
+          ],
+          "power": {
+            "id": "freeze",
+            "name": "Frosty Sneeze",
+            "look": "a burst of pale blue snowflakes and icy mist"
+          }
+        },
+        {
+          "twist": "windy",
+          "weather": "leaves",
+          "liquidName": "Thorn Maze",
+          "liquidColor": "#52844c",
+          "enemyName": "Leaf Flapper",
+          "signs": [
+            "The Thorn Maze is not a shortcut.",
+            "Wind may rearrange your plans.",
+            "Please do not prune the maze."
+          ],
+          "bossQuips": [
+            "My hat has its own weather!",
+            "A gust of respect, please!",
+            "I meant to spin!"
+          ],
+          "power": {
+            "id": "cloud_step",
+            "name": "Moonlit Step",
+            "look": "a small silver-white cloud with a lavender glow"
+          }
+        },
+        {
+          "twist": "bouncy",
+          "weather": "bubbles",
+          "liquidName": "suds",
+          "liquidColor": "#c8f5ff",
+          "enemyName": "Bellcap Hopper",
+          "signs": [
+            "The floor is springy. The baron is not.",
+            "Socks dry here. Dignity may not.",
+            "Mind the laundry; it has opinions."
+          ],
+          "bossQuips": [
+            "My plan has a soft landing!",
+            "Those buttons were important!",
+            "This cape is very dramatic!"
+          ],
+          "power": {
+            "id": "swap",
+            "name": "Toad Switcheroo",
+            "look": "two curved green arrows chasing each other around a gold star"
+          }
+        }
+      ],
+      "feel": "grand",
+      "song": {
+        "key": 9,
+        "scale": "major",
+        "tempo": 132,
+        "groove": "waltz",
+        "lead": "flute",
+        "chords": [
+          1,
+          6,
+          4,
+          5
+        ],
+        "hookA": [
+          3,
+          0,
+          5,
+          8,
+          0,
+          7,
+          6,
+          0,
+          5,
+          3,
+          0,
+          0,
+          1,
+          0,
+          3,
+          0
+        ],
+        "hookB": [
+          8,
+          0,
+          9,
+          10,
+          0,
+          8,
+          7,
+          0,
+          5,
+          6,
+          0,
+          0,
+          5,
+          0,
+          3,
+          0
+        ]
+      }
+    }
+  }
+}
